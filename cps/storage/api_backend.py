@@ -203,7 +203,61 @@ class EBooksAPIBackend:
         Returns:
             Dict with search results
         """
-        return self.list_books(page=page, limit=limit, search=query)
+        params = {'q': query, 'page': page, 'limit': limit}
+
+        log.debug(f"Searching books: q={query}, page={page}, limit={limit}")
+        result = self._get('/api/search', params)
+
+        if result and result.get('success'):
+            # API returns 'results' instead of 'books' for search endpoint
+            if 'results' in result:
+                result['books'] = result.pop('results')
+            return result
+
+        return {'books': [], 'total': 0, 'page': page, 'limit': limit, 'success': False}
+
+    def list_series(self, page=1, limit=20):
+        """
+        List all series with pagination
+
+        Args:
+            page: Page number (1-indexed)
+            limit: Number of series per page
+
+        Returns:
+            Dict with keys: series (list), total (int), page (int), limit (int)
+        """
+        params = {'page': page, 'limit': limit}
+
+        log.debug(f"Fetching series: page={page}, limit={limit}")
+        result = self._get('/api/series', params)
+
+        if result and result.get('success'):
+            return result
+
+        return {'series': [], 'total': 0, 'page': page, 'limit': limit, 'success': False}
+
+    def get_series_books(self, series_id, page=1, limit=20):
+        """
+        Get books in a specific series
+
+        Args:
+            series_id: Series ID
+            page: Page number (1-indexed)
+            limit: Number of books per page
+
+        Returns:
+            Dict with series info and books
+        """
+        params = {'page': page, 'limit': limit}
+
+        log.debug(f"Fetching series books: series_id={series_id}, page={page}, limit={limit}")
+        result = self._get(f'/api/series/{series_id}/books', params)
+
+        if result and result.get('success'):
+            return result
+
+        return {'books': [], 'series_name': '', 'book_count': 0, 'success': False}
 
     def get_stats(self):
         """

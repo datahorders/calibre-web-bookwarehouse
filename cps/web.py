@@ -604,11 +604,20 @@ def render_series_books(page, book_id, order):
     else:
         series_name = calibre_db.session.query(db.Series).filter(db.Series.id == book_id).first()
         if series_name:
-            entries, random, pagination = calibre_db.fill_indexpage(page, 0,
-                                                                    db.Books,
-                                                                    db.Books.series.any(db.Series.id == book_id),
-                                                                    [order[0][0]],
-                                                                    True, config.config_read_column)
+            # For API backend, pass series_id directly via kwargs
+            if config.config_use_api_backend:
+                entries, random, pagination = calibre_db.fill_indexpage(page, 0,
+                                                                        db.Books,
+                                                                        db.Books.series.any(db.Series.id == book_id),
+                                                                        [order[0][0]],
+                                                                        True, config.config_read_column,
+                                                                        series_id=book_id)
+            else:
+                entries, random, pagination = calibre_db.fill_indexpage(page, 0,
+                                                                        db.Books,
+                                                                        db.Books.series.any(db.Series.id == book_id),
+                                                                        [order[0][0]],
+                                                                        True, config.config_read_column)
             series_name = series_name.name
         else:
             abort(404)

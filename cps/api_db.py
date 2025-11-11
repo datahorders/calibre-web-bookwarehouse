@@ -53,11 +53,68 @@ class MockQuery:
     def order_by(self, *args):
         return self
 
+    def limit(self, *args):
+        return self
+
+    def join(self, *args, **kwargs):
+        return self
+
+    def outerjoin(self, *args, **kwargs):
+        return self
+
+    def group_by(self, *args):
+        return self
+
+    def distinct(self, *args):
+        return self
+
+
+class SeriesQuery:
+    """Query object for Series that fetches from API"""
+    def __init__(self, api_database):
+        self.api_database = api_database
+        self.series_id = None
+
+    def filter(self, *args, **kwargs):
+        # Extract series ID from filter arguments
+        # This is called as: query(Series).filter(Series.id == book_id)
+        log.debug(f"SeriesQuery.filter called with args: {args}")
+        for arg in args:
+            # Try to extract series ID from comparison
+            if hasattr(arg, 'right') and hasattr(arg.right, 'value'):
+                self.series_id = arg.right.value
+                log.debug(f"Extracted series_id: {self.series_id}")
+        return self
+
+    def first(self):
+        """Get first series matching the filter"""
+        if self.series_id:
+            # Fetch series info from API
+            result = self.api_database.backend.get_series_books(self.series_id, page=1, limit=1)
+            if result and result.get('success'):
+                # Create a Series object
+                series_obj = type('Series', (), {
+                    'id': self.series_id,
+                    'name': result.get('series_name', 'Unknown Series'),
+                    'sort': result.get('series_name', 'Unknown Series')
+                })()
+                return series_obj
+        return None
+
+    def all(self):
+        return []
+
 
 class MockSession:
     """Mock session that returns empty queries for CustomColumns and other Calibre tables"""
+    def __init__(self, api_database=None):
+        self.api_database = api_database
+
     def query(self, model):
         log.debug(f"MockSession.query called for {model}")
+        # Check if this is a Series query and we have an API database
+        if self.api_database and hasattr(model, '__name__') and model.__name__ == 'Series':
+            return SeriesQuery(self.api_database)
         return MockQuery(model)
 
     def add(self, obj):
@@ -105,8 +162,13 @@ class APIBook:
         else:
             self.pubdate = self.DEFAULT_PUBDATE
 
-        # Series
-        self.series_index = "1.0"
+        # Series - parse from API data
+        series_data = api_data.get('series', [])
+        if series_data and len(series_data) > 0:
+            series_info = series_data[0]  # Take first series
+            self.series_index = str(series_info.get('index', 1.0))
+        else:
+            self.series_index = "1.0"
 
         # File system (not used with API)
         self.path = ""
@@ -124,15 +186,17 @@ class APIBook:
         self._api_data = api_data
 
         # Parse authors - create simple Author objects
+        # Need to set Books attribute after self is fully initialized
         authors_list = api_data.get('authors', ['Unknown'])
-        self.authors = [
-            type('Author', (), {
+        self.authors = []
+        for idx, author in enumerate(authors_list):
+            author_obj = type('Author', (), {
                 'name': author,
                 'sort': author,
-                'id': idx + 1
+                'id': idx + 1,
+                'Books': None  # Will be set after __init__
             })()
-            for idx, author in enumerate(authors_list)
-        ]
+            self.authors.append(author_obj)
 
         # Parse language - create simple Language objects
         lang = api_data.get('language', 'eng')
@@ -145,11 +209,21 @@ class APIBook:
 
         # Empty lists for compatibility
         self.tags = []
-        self.series = []
         self.ratings = []
         self.publishers = []
         self.comments = []
         self.identifiers = []
+
+        # Parse series - create Series objects
+        series_data = api_data.get('series', [])
+        self.series = []
+        for series_info in series_data:
+            series_obj = type('Series', (), {
+                'id': series_info.get('id'),
+                'name': series_info.get('name', 'Unknown Series'),
+                'sort': series_info.get('name', 'Unknown Series')
+            })()
+            self.series.append(series_obj)
 
         # File formats - parse from API formats/files
         self.data = []
@@ -172,6 +246,10 @@ class APIBook:
 
         # For compatibility with joined queries - Books attribute points to self
         self.Books = self
+
+        # Set Books attribute on authors for search compatibility
+        for author in self.authors:
+            author.Books = self
 
     def _parse_datetime(self, dt_string):
         """Parse datetime string from API to datetime object"""
@@ -218,8 +296,13 @@ class APIDatabase:
         """
         self.backend = backend
         self._ub_session = ub.session  # Use app database for caching
-        self._mock_session = MockSession()  # Mock session for Calibre DB queries
+        self._mock_session = MockSession(self)  # Mock session for Calibre DB queries
         log.info("Initialized API database wrapper")
+
+    @property
+    def session(self):
+        """Return the mock session for database queries"""
+        return self._mock_session
 
     def get_book(self, book_id):
         """
@@ -507,6 +590,41 @@ class APIDatabase:
         """Get custom columns - not supported by API backend"""
         return []
 
+    def generate_linked_query(self, config_read_column, database):
+        """
+        Generate a linked query (compatible with db.py interface)
+
+        For API backend, this returns a MockQuery since we don't use SQL queries.
+        The hot books feature will need to be adapted to work with the API.
+
+        Args:
+            config_read_column: Read column config (ignored for API)
+            database: Database model (ignored for API)
+
+        Returns:
+            MockQuery object
+        """
+        log.debug("generate_linked_query called - returning MockQuery for API backend")
+        return MockQuery(database)
+
+    def common_filters(self, allow_show_archived=False, return_all_languages=False):
+        """
+        Get common filters (compatible with db.py interface)
+
+        For API backend, filters are handled differently.
+        This returns a simple true() expression for compatibility.
+
+        Args:
+            allow_show_archived: Whether to show archived books
+            return_all_languages: Whether to return all languages
+
+        Returns:
+            SQLAlchemy true() expression
+        """
+        from sqlalchemy import true
+        log.debug("common_filters called - returning true() for API backend")
+        return true()
+
     def order_authors(self, entries, list_return=False, combined=False):
         """Order authors - already ordered in APIBook"""
         log.debug(f"order_authors called with {len(entries) if hasattr(entries, '__len__') else '?'} entries, list_return={list_return}, combined={combined}")
@@ -522,7 +640,8 @@ class APIDatabase:
 
             if list_return:
                 if combined:
-                    entry.Books.ordered_authors = authors_ordered
+                    # Match db.py behavior: replace entry.Books.authors with ordered list
+                    entry.Books.authors = authors_ordered
                 else:
                     entry.ordered_authors = authors_ordered
             else:
@@ -552,8 +671,8 @@ class APIDatabase:
         # Call search_query which returns (books, total, result)
         books, total, result = self.search_query(term, offset=offset, limit=limit)
 
-        # Order authors on the books
-        books = self.order_authors(books)
+        # Order authors on the books with combined format for search template
+        books = self.order_authors(books, list_return=True, combined=True)
 
         # Create pagination
         if offset is not None and limit is not None:
@@ -566,7 +685,7 @@ class APIDatabase:
         return books, total, pagination
 
     def fill_indexpage(self, page, pagesize, database, db_filter, order,
-                       join_archive_read=False, config_read_column=0, *join):
+                       join_archive_read=False, config_read_column=0, *join, **kwargs):
         """
         Fill index page with books from API (compatible with db.py interface)
 
@@ -574,7 +693,7 @@ class APIDatabase:
             page: Page number (1-indexed)
             pagesize: Number of books per page (0 means use default)
             database: Database table (ignored for API backend)
-            db_filter: Filter (ignored for API backend)
+            db_filter: Filter - check for series filter
             order: Order (ignored for API backend - API handles sorting)
             join_archive_read: Join archived books (ignored)
             config_read_column: Read column config (ignored)
@@ -587,11 +706,48 @@ class APIDatabase:
         if not pagesize:
             pagesize = 20  # Default page size
 
-        # Use the get_book_list method
-        books, total, result = self.get_book_list(
-            offset=(page - 1) * pagesize if page > 1 else 0,
-            limit=pagesize
-        )
+        # Check if series_id is passed in kwargs (for API backend)
+        series_id = kwargs.get('series_id')
+
+        # If not in kwargs, try to extract from filter
+        if not series_id and db_filter is not None:
+            log.debug(f"fill_indexpage: db_filter type: {type(db_filter)}")
+
+            # Try to extract series ID from filter
+            # Filter format: db.Books.series.any(db.Series.id == book_id)
+            # The filter is an Any object with an element attribute
+            try:
+                if hasattr(db_filter, 'element'):
+                    element = db_filter.element
+                    log.debug(f"Element type: {type(element)}")
+                    # element is a BinaryExpression (Series.id == book_id)
+                    if hasattr(element, 'right'):
+                        right_val = element.right
+                        log.debug(f"Right type: {type(right_val)}, value: {right_val}")
+                        # right is a BindParameter with value
+                        if hasattr(right_val, 'value'):
+                            series_id = right_val.value
+                        elif hasattr(right_val, 'effective_value'):
+                            series_id = right_val.effective_value
+                        log.debug(f"Extracted series_id: {series_id}")
+            except Exception as e:
+                log.debug(f"Error extracting series_id from filter: {e}")
+
+        if series_id:
+            # Fetch books in this series from API
+            result = self.backend.get_series_books(series_id, page=page, limit=pagesize)
+            if result and result.get('success'):
+                books = [APIBook(book_data) for book_data in result.get('books', [])]
+                total = result.get('book_count', 0)
+            else:
+                books = []
+                total = 0
+        else:
+            # Use the get_book_list method for general listing
+            books, total, result = self.get_book_list(
+                offset=(page - 1) * pagesize if page > 1 else 0,
+                limit=pagesize
+            )
 
         # Use Calibre-Web's Pagination class
         from .pagination import Pagination
