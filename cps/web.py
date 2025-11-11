@@ -102,6 +102,7 @@ def add_security_headers(resp):
     csp += "; img-src 'self'"
     if request.path.startswith("/author/") and config.config_use_goodreads:
         csp += " images.gr-assets.com i.gr-assets.com s.gr-assets.com"
+    # API backend covers are proxied through Calibre-Web, so no external domain needed
     csp += " data:"
     if request.endpoint == "edit-book.show_edit_book" or config.config_use_google_drive:
         csp += " *"
@@ -154,7 +155,7 @@ def get_email_status_json():
     return jsonify(render_task_status(tasks))
 
 
-@web.route("/ajax/bookmark/<int:book_id>/<book_format>", methods=['POST'])
+@web.route("/ajax/bookmark/<book_id>/<book_format>", methods=['POST'])
 @user_login_required
 def set_bookmark(book_id, book_format):
     bookmark_key = request.form["bookmark"]
@@ -174,7 +175,7 @@ def set_bookmark(book_id, book_format):
     return "", 201
 
 
-@web.route("/ajax/toggleread/<int:book_id>", methods=['POST'])
+@web.route("/ajax/toggleread/<book_id>", methods=['POST'])
 @user_login_required
 def toggle_read(book_id):
     message = edit_book_read_status(book_id)
@@ -184,7 +185,7 @@ def toggle_read(book_id):
         return message
 
 
-@web.route("/ajax/togglearchived/<int:book_id>", methods=['POST'])
+@web.route("/ajax/togglearchived/<book_id>", methods=['POST'])
 @user_login_required
 def toggle_archived(book_id):
     change_archived_books(book_id, message="Book {} archive bit toggled".format(book_id))
@@ -208,7 +209,7 @@ def update_view():
 
 
 '''
-@web.route("/ajax/getcomic/<int:book_id>/<book_format>/<int:page>")
+@web.route("/ajax/getcomic/<book_id>/<book_format>/<int:page>")
 @user_login_required
 def get_comic_book(book_id, book_format, page):
     book = calibre_db.get_book(book_id)
@@ -1148,8 +1149,8 @@ def category_list():
 # ################################### Download/Send ##################################################################
 
 
-@web.route("/cover/<int:book_id>")
-@web.route("/cover/<int:book_id>/<string:resolution>")
+@web.route("/cover/<book_id>")
+@web.route("/cover/<book_id>/<string:resolution>")
 @login_required_if_no_ano
 def get_cover(book_id, resolution=None):
     resolutions = {
@@ -1186,8 +1187,8 @@ def get_robots():
         abort(403)
 
 
-@web.route("/show/<int:book_id>/<book_format>", defaults={'anyname': 'None'})
-@web.route("/show/<int:book_id>/<book_format>/<anyname>")
+@web.route("/show/<book_id>/<book_format>", defaults={'anyname': 'None'})
+@web.route("/show/<book_id>/<book_format>/<anyname>")
 @login_required_if_no_ano
 @viewer_required
 def serve_book(book_id, book_format, anyname):
@@ -1200,6 +1201,43 @@ def serve_book(book_id, book_format, anyname):
     if not range_header:
         log.info('Serving book: \'%s\' to %s - %s', data.name, current_user.name,
                  request.headers.get('X-Forwarded-For', request.remote_addr))
+
+    # If using API backend, proxy the file from API
+    if config.config_use_api_backend:
+        import requests
+
+        download_url = f"{config.config_api_url}/api/books/{book_id}/download"
+        headers = {'X-API-Key': config.config_api_key}
+
+        if range_header:
+            headers['Range'] = range_header
+
+        try:
+            response = requests.get(download_url, headers=headers, stream=True, timeout=30)
+
+            if response.status_code in (200, 206):
+                def generate():
+                    for chunk in response.iter_content(chunk_size=8192):
+                        if chunk:
+                            yield chunk
+
+                resp = make_response(generate())
+                resp.headers['Content-Type'] = mimetypes.types_map.get('.' + book_format, "application/octet-stream")
+                if 'Content-Length' in response.headers:
+                    resp.headers['Content-Length'] = response.headers['Content-Length']
+                if 'Content-Range' in response.headers:
+                    resp.headers['Content-Range'] = response.headers['Content-Range']
+                    resp.status_code = 206
+                else:
+                    resp.headers['Accept-Ranges'] = 'bytes'
+                return resp
+            else:
+                log.error(f"Failed to serve book from API: HTTP {response.status_code}")
+                return "File Not Found"
+        except Exception as ex:
+            log.error_or_exception(ex)
+            return "Error serving file"
+
     if config.config_use_google_drive:
         try:
             headers = Headers()
@@ -1237,8 +1275,8 @@ def serve_book(book_id, book_format, anyname):
         return response
 
 
-@web.route("/download/<int:book_id>/<book_format>", defaults={'anyname': 'None'})
-@web.route("/download/<int:book_id>/<book_format>/<anyname>")
+@web.route("/download/<book_id>/<book_format>", defaults={'anyname': 'None'})
+@web.route("/download/<book_id>/<book_format>/<anyname>")
 @login_required_if_no_ano
 @download_required
 def download_link(book_id, book_format, anyname):
@@ -1251,7 +1289,7 @@ def download_link(book_id, book_format, anyname):
     return get_download_link(book_id, book_format, client)
 
 
-@web.route('/send/<int:book_id>/<book_format>/<int:convert>', methods=["POST"])
+@web.route('/send/<book_id>/<book_format>/<int:convert>', methods=["POST"])
 @login_required_if_no_ano
 @download_required
 def send_to_ereader(book_id, book_format, convert):
@@ -1566,7 +1604,7 @@ def profile():
 # ###################################Show single book ##################################################################
 
 
-@web.route("/read/<int:book_id>/<book_format>")
+@web.route("/read/<book_id>/<book_format>")
 @login_required_if_no_ano
 @viewer_required
 def read_book(book_id, book_format):
@@ -1624,7 +1662,7 @@ def read_book(book_id, book_format):
         return redirect(url_for("web.index"))
 
 
-@web.route("/book/<int:book_id>")
+@web.route("/book/<book_id>")
 @login_required_if_no_ano
 def show_book(book_id):
     entries = calibre_db.get_book_read_archived(book_id, config.config_read_column, allow_show_archived=True)

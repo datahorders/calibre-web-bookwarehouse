@@ -30,7 +30,7 @@ import requests
 import unidecode
 from uuid import uuid4
 
-from flask import send_from_directory, make_response, abort, url_for, Response, request
+from flask import send_from_directory, make_response, abort, url_for, Response, request, redirect
 from flask_babel import gettext as _
 from flask_babel import lazy_gettext as N_
 from flask_babel import get_locale
@@ -737,6 +737,39 @@ def get_book_cover_with_uuid(book_uuid, resolution=None):
 def get_book_cover_internal(book, resolution=None):
     if book and book.has_cover:
 
+        # If using API backend, proxy the cover image (requires authentication)
+        if config.config_use_api_backend:
+            try:
+                log.debug(f"API backend cover request for book {book.id}, has_cover={book.has_cover}")
+                # APIBook instances have _api_data with cover_url
+                if hasattr(book, '_api_data'):
+                    cover_path = book._api_data.get('cover_url')
+                    log.debug(f"Book has _api_data, cover_path={cover_path}")
+                    if cover_path:
+                        # Fetch cover from API with authentication and proxy to browser
+                        import requests
+                        from flask import make_response
+
+                        cover_url = f"{config.config_api_url}{cover_path}"
+                        log.debug(f"Fetching cover from API: {cover_url}")
+
+                        headers = {'X-API-Key': config.config_api_key}
+                        response = requests.get(cover_url, headers=headers, timeout=10)
+
+                        if response.status_code == 200:
+                            # Return the image
+                            resp = make_response(response.content)
+                            resp.headers['Content-Type'] = response.headers.get('Content-Type', 'image/jpeg')
+                            return resp
+                        else:
+                            log.warning(f"Failed to fetch cover: HTTP {response.status_code}")
+                            return get_cover_on_failure()
+                else:
+                    log.warning(f"Book {book.id} does not have _api_data attribute")
+            except Exception as ex:
+                log.error_or_exception(ex)
+                return get_cover_on_failure()
+
         # Send the book cover thumbnail if it exists in cache
         if resolution:
             thumbnail = get_book_cover_thumbnail(book, resolution)
@@ -1083,6 +1116,52 @@ def get_download_link(book_id, book_format, client):
     book_format = book_format.split(".")[0]
     book = calibre_db.get_filtered_book(book_id, allow_show_archived=True)
     if book:
+        # If using API backend, proxy the download (requires authentication)
+        if config.config_use_api_backend:
+            # Update download stats for registered users
+            if current_user.is_authenticated:
+                ub.update_download(book_id, int(current_user.id))
+
+            # Fetch file from API with authentication and proxy to browser
+            import requests
+            from flask import Response
+
+            download_url = f"{config.config_api_url}/api/books/{book_id}/download"
+            log.info(f'Downloading book: {book.title} for {current_user.name}')
+
+            headers = {'X-API-Key': config.config_api_key}
+
+            try:
+                response = requests.get(download_url, headers=headers, stream=True, timeout=30)
+
+                if response.status_code == 200:
+                    # Build filename
+                    file_name = book.title
+                    if len(book.authors) > 0:
+                        file_name = file_name + ' - ' + book.authors[0].name
+                    if client == "kindle":
+                        file_name = get_valid_filename(file_name, replace_whitespace=False, force_unidecode=True)
+                    else:
+                        file_name = quote(get_valid_filename(file_name, replace_whitespace=False))
+
+                    # Create response with proper headers
+                    def generate():
+                        for chunk in response.iter_content(chunk_size=8192):
+                            if chunk:
+                                yield chunk
+
+                    resp = Response(generate(), mimetype=response.headers.get('Content-Type', 'application/epub+zip'))
+                    resp.headers['Content-Disposition'] = f'attachment; filename="{file_name}.{book_format}"; filename*=UTF-8\'\'{file_name}.{book_format}'
+                    if 'Content-Length' in response.headers:
+                        resp.headers['Content-Length'] = response.headers['Content-Length']
+                    return resp
+                else:
+                    log.error(f"Failed to download book from API: HTTP {response.status_code}")
+                    abort(404)
+            except Exception as ex:
+                log.error_or_exception(ex)
+                abort(500)
+
         data1 = calibre_db.get_book_format(book.id, book_format.upper())
         if data1:
             # collect downloaded books only for registered user and not for anonymous user

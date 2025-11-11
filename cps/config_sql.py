@@ -115,6 +115,14 @@ class _Settings(_Base):
     config_google_drive_folder = Column(String)
     config_google_drive_watch_changes_response = Column(JSON, default={})
 
+    # API Backend Configuration (external eBooks API)
+    config_use_api_backend = Column(Boolean, default=False)
+    config_api_url = Column(String, default='https://ebooks-api.zenterprise.org')
+    config_api_key_e = Column(String)  # Encrypted
+    config_api_key = Column(String)
+    config_api_cache_hours = Column(Integer, default=168)  # 7 days
+    config_api_max_page = Column(Integer, default=500)  # Maximum browse page depth
+
     config_use_goodreads = Column(Boolean, default=False)
     config_goodreads_api_key = Column(String)
     config_googlebooks_api_key = Column(String, default='')

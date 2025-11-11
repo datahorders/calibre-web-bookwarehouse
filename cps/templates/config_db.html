@@ -61,6 +61,47 @@
         {% endif %}
       {% endif %}
     {% endif %}
+
+    <!-- API Backend Configuration -->
+    <div class="form-group">
+      <input type="checkbox" id="config_use_api_backend" name="config_use_api_backend" data-control="api_settings" {% if config.config_use_api_backend %}checked{% endif %} >
+      <label for="config_use_api_backend">{{_('Use External API Backend?')}}</label>
+      <div><small class="text-muted">{{_('Enable this to use an external eBooks API instead of local Calibre database')}}</small></div>
+    </div>
+
+    <div data-related="api_settings">
+      <div class="form-group">
+        <label for="config_api_url">{{_('API Base URL')}}</label>
+        <input type="text" class="form-control" id="config_api_url" name="config_api_url"
+               value="{% if config.config_api_url %}{{ config.config_api_url }}{% else %}https://ebooks-api.zenterprise.org{% endif %}"
+               autocomplete="off" placeholder="https://ebooks-api.zenterprise.org">
+      </div>
+
+      <div class="form-group">
+        <label for="config_api_key">{{_('API Key')}}</label>
+        <input type="password" class="form-control" id="config_api_key" name="config_api_key"
+               value="{% if config.config_api_key %}{{ config.config_api_key }}{% endif %}"
+               autocomplete="off" placeholder="ebk_...">
+        <small class="text-muted">{{_('Your API authentication key')}}</small>
+      </div>
+
+      <div class="form-group">
+        <label for="config_api_cache_hours">{{_('Cache Duration (hours)')}}</label>
+        <input type="number" class="form-control" id="config_api_cache_hours" name="config_api_cache_hours"
+               value="{% if config.config_api_cache_hours %}{{ config.config_api_cache_hours }}{% else %}168{% endif %}"
+               min="1" max="720">
+        <small class="text-muted">{{_('How long to cache API responses (default: 168 hours = 7 days)')}}</small>
+      </div>
+
+      <div class="form-group">
+        <label for="config_api_max_page">{{_('Maximum Browse Page')}}</label>
+        <input type="number" class="form-control" id="config_api_max_page" name="config_api_max_page"
+               value="{% if config.config_api_max_page %}{{ config.config_api_max_page }}{% else %}500{% endif %}"
+               min="1" max="10000">
+        <small class="text-muted">{{_('Limit pagination depth for performance (default: 500)')}}</small>
+      </div>
+    </div>
+
     <div class="col-sm-12">
       <button id="db_submit" type="submit" class="btn btn-default">{{_('Save')}}</button>
       <a href="{{ url_for('admin.admin') }}" id="config_back" class="btn btn-default">{{_('Cancel')}}</a>

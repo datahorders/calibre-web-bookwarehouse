@@ -182,7 +182,7 @@ def feed_letter_author(book_id):
     return render_xml_template('feed.xml', listelements=entries, folder='opds.feed_author', pagination=pagination, cc=cc)
 
 
-@opds.route("/opds/author/<int:book_id>")
+@opds.route("/opds/author/<book_id>")
 @requires_basic_auth_if_no_ano
 def feed_author(book_id):
     return render_xml_dataset(db.Authors, book_id)
@@ -206,7 +206,7 @@ def feed_publisherindex():
     return render_xml_template('feed.xml', listelements=entries, folder='opds.feed_publisher', pagination=pagination, cc=cc)
 
 
-@opds.route("/opds/publisher/<int:book_id>")
+@opds.route("/opds/publisher/<book_id>")
 @requires_basic_auth_if_no_ano
 def feed_publisher(book_id):
     return render_xml_dataset(db.Publishers, book_id)
@@ -240,7 +240,7 @@ def feed_letter_category(book_id):
     return render_xml_template('feed.xml', listelements=entries, folder='opds.feed_category', pagination=pagination, cc=cc)
 
 
-@opds.route("/opds/category/<int:book_id>")
+@opds.route("/opds/category/<book_id>")
 @requires_basic_auth_if_no_ano
 def feed_category(book_id):
     return render_xml_dataset(db.Tags, book_id)
@@ -274,7 +274,7 @@ def feed_letter_series(book_id):
     return render_xml_template('feed.xml', listelements=entries, folder='opds.feed_series', pagination=pagination, cc=cc)
 
 
-@opds.route("/opds/series/<int:book_id>")
+@opds.route("/opds/series/<book_id>")
 @requires_basic_auth_if_no_ano
 def feed_series(book_id):
     off = request.args.get("offset") or 0
@@ -367,7 +367,7 @@ def feed_languagesindex():
     return render_xml_template('feed.xml', listelements=languages, folder='opds.feed_languages', pagination=pagination, cc=cc)
 
 
-@opds.route("/opds/language/<int:book_id>")
+@opds.route("/opds/language/<book_id>")
 @requires_basic_auth_if_no_ano
 def feed_languages(book_id):
     off = request.args.get("offset") or 0
@@ -395,7 +395,7 @@ def feed_shelfindex():
     return render_xml_template('feed.xml', listelements=shelf, folder='opds.feed_shelf', pagination=pagination, cc=cc)
 
 
-@opds.route("/opds/shelf/<int:book_id>")
+@opds.route("/opds/shelf/<book_id>")
 @requires_basic_auth_if_no_ano
 def feed_shelf(book_id):
     if not (auth.current_user().is_authenticated or g.allow_anonymous):

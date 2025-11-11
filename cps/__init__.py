@@ -149,6 +149,37 @@ def create_app():
 
     db.CalibreDB.update_config(config, config.config_calibre_dir, cli_param.settings_path)
 
+    # Initialize API backend if enabled
+    if config.config_use_api_backend:
+        try:
+            from . import api_db
+            from .storage.api_backend import EBooksAPIBackend
+
+            # Decrypt API key
+            api_key = config.config_api_key
+
+            if not api_key:
+                log.error("API backend enabled but no API key configured")
+            else:
+                # Initialize API backend
+                backend = EBooksAPIBackend(
+                    base_url=config.config_api_url,
+                    api_key=api_key
+                )
+
+                # Test connection
+                if backend.test_connection():
+                    # Replace calibre_db with API database wrapper
+                    global calibre_db
+                    calibre_db = api_db.APIDatabase(backend)
+                    # Mark database as configured when using API backend
+                    config.db_configured = True
+                    log.info("Successfully initialized API backend: {}".format(config.config_api_url))
+                else:
+                    log.error("Failed to connect to API backend: {}".format(config.config_api_url))
+        except Exception as ex:
+            log.error("Failed to initialize API backend: {}".format(ex))
+
     updater_thread.init_updater(config, web_server)
     # Perform dry run of updater and exit afterward
     if cli_param.dry_run:
@@ -194,7 +225,9 @@ def create_app():
     if services.goodreads_support:
         services.goodreads_support.connect(config.config_goodreads_api_key,
                                            config.config_use_goodreads)
-    config.store_calibre_uuid(calibre_db, db.Library_Id)
+    # Only store Calibre UUID if not using API backend
+    if not config.config_use_api_backend:
+        config.store_calibre_uuid(calibre_db, db.Library_Id)
     # Configure rate limiter
     # https://limits.readthedocs.io/en/stable/storage.html
     app.config.update(RATELIMIT_ENABLED=config.config_ratelimiter)

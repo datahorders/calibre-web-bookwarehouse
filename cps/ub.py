@@ -432,6 +432,37 @@ class Bookmark(Base):
     bookmark_key = Column(String)
 
 
+# API Backend Cache for external eBooks API
+class CachedBook(Base):
+    __tablename__ = 'api_cached_books'
+
+    id = Column(String, primary_key=True)  # UUID from API
+    title = Column(String, nullable=False, index=True)
+    authors_json = Column(String)  # JSON array of author names
+    year = Column(Integer, index=True)
+    language = Column(String(3))
+    cover_url = Column(String)
+    full_data = Column(String)  # Complete API response as JSON
+    cached_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    last_accessed = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    access_count = Column(Integer, default=0, nullable=False)
+    ttl_hours = Column(Integer, default=168, nullable=False)  # 7 days default
+
+    def is_expired(self):
+        """Check if cache entry has expired"""
+        if not self.cached_at:
+            return True
+        # Ensure cached_at has timezone info for comparison
+        cached_at_aware = self.cached_at.replace(tzinfo=timezone.utc) if self.cached_at.tzinfo is None else self.cached_at
+        expiry_time = cached_at_aware + timedelta(hours=self.ttl_hours)
+        return datetime.now(timezone.utc) > expiry_time
+
+    def touch(self):
+        """Update last accessed time and increment counter"""
+        self.last_accessed = datetime.now(timezone.utc)
+        self.access_count += 1
+
+
 # Baseclass representing books that are archived on the user's Kobo device.
 class ArchivedBook(Base):
     __tablename__ = 'archived_book'
@@ -572,6 +603,8 @@ def add_missing_tables(engine, _session):
         ArchivedBook.__table__.create(bind=engine)
     if not engine.dialect.has_table(engine.connect(), "thumbnail"):
         Thumbnail.__table__.create(bind=engine)
+    if not engine.dialect.has_table(engine.connect(), "api_cached_books"):
+        CachedBook.__table__.create(bind=engine)
 
 
 # migrate all settings missing in registration table

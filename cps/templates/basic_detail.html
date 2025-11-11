@@ -14,6 +14,27 @@
     <img title="{{ entry.title }}" src="{{ url_for('web.get_cover', book_id=entry.id, resolution='og', c=entry|last_modified) }}"/>
 </div>
 
+{% if entry.reader_list|length %}
+  <div>
+    <h2>Read</h2>
+    {% if entry.reader_list|length > 1 %}
+      {% for format in entry.reader_list %}
+        <p>
+          <a target="_blank" href="{{ url_for('web.read_book', book_id=entry.id, book_format=format) }}">
+            {{ _('Read in Browser') }} - {{ format|upper }}
+          </a>
+        </p>
+      {% endfor %}
+    {% else %}
+      <p>
+        <a target="_blank" href="{{ url_for('web.read_book', book_id=entry.id, book_format=entry.reader_list[0]) }}">
+          {{ _('Read in Browser') }} - {{ entry.reader_list[0]|upper }}
+        </a>
+      </p>
+    {% endif %}
+  </div>
+{% endif %}
+
 {% if current_user.role_download() %}
   {% if entry.data|length %}
     <div>

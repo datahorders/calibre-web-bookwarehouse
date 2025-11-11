@@ -69,7 +69,7 @@ def index():
                                  order=order[1])
 
 
-@basic.route("/basic_book/<int:book_id>")
+@basic.route("/basic_book/<book_id>")
 @login_required_if_no_ano
 def show_book(book_id):
     entries = calibre_db.get_book_read_archived(book_id, config.config_read_column, allow_show_archived=True)
@@ -79,6 +79,10 @@ def show_book(book_id):
             entry.languages[lang_index].language_name = isoLanguages.get_language_name(get_locale(), entry.languages[
                 lang_index].lang_code)
         entry.ordered_authors = calibre_db.order_authors([entry])
+
+        # Add reader list for "Read in Browser" button
+        from .helper import check_read_formats
+        entry.reader_list = check_read_formats(entry)
 
         return render_title_template('basic_detail.html',
                                      entry=entry,

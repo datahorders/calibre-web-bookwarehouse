@@ -80,21 +80,21 @@ def delete_books_ajax():
     return check_delete_book(book_ids, "", True)
 
 
-@editbook.route("/delete/<int:book_id>", defaults={'book_format': ""}, methods=["POST"])
-@editbook.route("/delete/<int:book_id>/<string:book_format>", methods=["POST"])
+@editbook.route("/delete/<book_id>", defaults={'book_format': ""}, methods=["POST"])
+@editbook.route("/delete/<book_id>/<string:book_format>", methods=["POST"])
 @user_login_required
 def delete_book(book_id, book_format):
     return check_delete_book(book_id, book_format, False, request.form.to_dict().get('location', ""))
 
 
-@editbook.route("/admin/book/<int:book_id>", methods=['GET'])
+@editbook.route("/admin/book/<book_id>", methods=['GET'])
 @login_required_if_no_ano
 @edit_required
 def show_edit_book(book_id):
     return render_edit_book(book_id)
 
 
-@editbook.route("/admin/book/<int:book_id>", methods=['POST'])
+@editbook.route("/admin/book/<book_id>", methods=['POST'])
 @login_required_if_no_ano
 @edit_required
 def edit_book(book_id):
@@ -172,7 +172,7 @@ def upload():
     abort(404)
 
 
-@editbook.route("/admin/book/convert/<int:book_id>", methods=['POST'])
+@editbook.route("/admin/book/convert/<book_id>", methods=['POST'])
 @login_required_if_no_ano
 @edit_required
 def convert_bookformat(book_id):

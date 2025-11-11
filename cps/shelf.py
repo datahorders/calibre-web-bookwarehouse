@@ -38,7 +38,7 @@ log = logger.create()
 shelf = Blueprint('shelf', __name__)
 
 
-@shelf.route("/shelf/add/<int:shelf_id>/<int:book_id>", methods=["POST"])
+@shelf.route("/shelf/add/<int:shelf_id>/<book_id>", methods=["POST"])
 @user_login_required
 def add_to_shelf(shelf_id, book_id):
     xhr = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -154,7 +154,7 @@ def search_to_shelf(shelf_id):
     return redirect(url_for('web.index'))
 
 
-@shelf.route("/shelf/remove/<int:shelf_id>/<int:book_id>", methods=["POST"])
+@shelf.route("/shelf/remove/<int:shelf_id>/<book_id>", methods=["POST"])
 @user_login_required
 def remove_from_shelf(shelf_id, book_id):
     xhr = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
