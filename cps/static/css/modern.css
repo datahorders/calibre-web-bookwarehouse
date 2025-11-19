@@ -54,6 +54,80 @@
 }
 
 /* ====================================
+   1.5. BOOTSTRAP 3 GRID COMPATIBILITY FIXES
+   ==================================== */
+
+/* Ensure Bootstrap 3 grid still works with Bootstrap 5 loaded */
+.row-fluid {
+  display: flex;
+  flex-wrap: wrap;
+  margin-right: -15px;
+  margin-left: -15px;
+}
+
+.row-fluid [class*="col-"] {
+  position: relative;
+  width: 100%;
+  padding-right: 15px;
+  padding-left: 15px;
+}
+
+/* Bootstrap 3 col-sm-* classes - ensure they work at correct breakpoint */
+@media (min-width: 768px) {
+  .row-fluid .col-sm-2 {
+    flex: 0 0 16.666667%;
+    max-width: 16.666667%;
+  }
+
+  .row-fluid .col-sm-10 {
+    flex: 0 0 83.333333%;
+    max-width: 83.333333%;
+  }
+}
+
+/* On mobile, stack columns vertically */
+@media (max-width: 767px) {
+  .row-fluid .col-sm-2,
+  .row-fluid .col-sm-10 {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+}
+
+/* Fix navbar layout - prevent Bootstrap 5 from interfering */
+.navbar {
+  position: relative !important;
+  display: block !important;
+}
+
+.navbar-header {
+  float: left !important;
+}
+
+.navbar-collapse {
+  width: auto !important;
+}
+
+.navbar-nav {
+  float: left !important;
+  margin: 0 !important;
+}
+
+.navbar-nav.navbar-right {
+  float: right !important;
+}
+
+.navbar-nav > li {
+  float: left !important;
+  display: inline-block !important;
+}
+
+.navbar-form {
+  float: left !important;
+  margin: 8px 0 !important;
+}
+
+/* ====================================
    2. MODERN BOOK CARDS
    ==================================== */
 
