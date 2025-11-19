@@ -57,126 +57,143 @@
    2. MODERN BOOK CARDS
    ==================================== */
 
-/* Book card container */
-.book {
+/* Book card container - MUST match .container-fluid .book specificity */
+.container-fluid .book {
   position: relative;
-  transition: var(--transition-base);
+  transition: var(--transition-base) !important;
   margin-bottom: var(--space-lg);
+  padding: 8px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(13, 110, 253, 0.03) 0%, transparent 50%);
 }
 
-/* Cover container with modern styling */
-.book .cover {
+.container-fluid .book:hover {
+  background: linear-gradient(135deg, rgba(13, 110, 253, 0.08) 0%, rgba(13, 110, 253, 0.02) 50%, transparent);
+}
+
+/* Cover container with modern styling - HIGHER specificity to override style.css */
+.container-fluid .book .cover {
   position: relative;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-md) !important;
   overflow: hidden;
-  box-shadow: var(--shadow);
-  transition: var(--transition-base);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
   background: var(--color-gray-100);
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
 }
 
-/* Hover effect on cover */
-.book .cover:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-lg);
+/* Hover effect on cover - VERY dramatic lift effect that's impossible to miss */
+.container-fluid .book .cover:hover {
+  transform: translateY(-12px) scale(1.02) !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25), 0 0 0 3px rgba(13, 110, 253, 0.3) !important;
+  border: 1px solid rgba(13, 110, 253, 0.4) !important;
 }
 
-/* Cover image */
-.book .cover img {
+/* Cover image - HIGHER specificity */
+.container-fluid .book .cover span img {
   width: 100%;
   height: auto;
   display: block;
-  transition: var(--transition-base);
+  transition: var(--transition-base) !important;
+  border-radius: var(--radius-sm) !important;
 }
 
-.book .cover:hover img {
-  transform: scale(1.05);
+.container-fluid .book .cover:hover span img {
+  transform: scale(1.08) !important;
 }
 
-/* Quick action buttons overlay (shown on hover) */
-.book .quick-actions {
-  position: absolute;
+/* Quick action buttons overlay (shown on hover) - MUST be visible */
+.container-fluid .book .quick-actions {
+  position: absolute !important;
   bottom: 0;
   left: 0;
   right: 0;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.5) 60%, transparent) !important;
   padding: var(--space-md);
   transform: translateY(100%);
-  transition: var(--transition-base);
+  transition: var(--transition-base) !important;
   opacity: 0;
-  display: flex;
+  display: flex !important;
   gap: var(--space-xs);
   justify-content: center;
+  z-index: 10;
 }
 
-.book .cover:hover .quick-actions {
-  transform: translateY(0);
-  opacity: 1;
+.container-fluid .book .cover:hover .quick-actions {
+  transform: translateY(0) !important;
+  opacity: 1 !important;
 }
 
-.book .quick-actions .btn {
+.container-fluid .book .quick-actions .btn {
   font-size: 0.875rem;
   padding: 0.375rem 0.75rem;
   border-radius: var(--radius-sm);
+  backdrop-filter: blur(4px);
+  background: rgba(255, 255, 255, 0.95) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
 }
 
-/* Book metadata */
-.book .meta {
+/* Book metadata - HIGHER specificity */
+.container-fluid .book .meta {
   padding: var(--space-sm) 0;
 }
 
-.book .meta .title {
-  font-weight: 600;
+.container-fluid .book .meta .title {
+  font-weight: 600 !important;
   font-size: 0.95rem;
   margin-bottom: var(--space-xs);
-  color: var(--color-gray-900);
-  transition: var(--transition-fast);
+  color: var(--color-gray-900) !important;
+  transition: var(--transition-fast) !important;
   line-height: 1.4;
 }
 
-.book .meta .title:hover {
-  color: var(--color-primary);
+.container-fluid .book .meta .title:hover {
+  color: var(--color-primary) !important;
+  transform: translateX(2px);
 }
 
-.book .meta .author {
+.container-fluid .book .meta .author {
   font-size: 0.875rem;
   color: var(--color-gray-700);
   margin-bottom: var(--space-xs);
 }
 
-.book .meta .series {
+.container-fluid .book .meta .series {
   font-size: 0.8125rem;
   color: var(--color-gray-700);
   font-style: italic;
 }
 
-/* Read badge - modern design */
-.book .badge.read {
-  position: absolute;
+/* Read badge - modern design with HIGH specificity */
+.container-fluid .book .badge.read {
+  position: absolute !important;
   top: var(--space-sm);
   right: var(--space-sm);
-  background: var(--color-success);
-  color: white;
-  border-radius: 50%;
-  width: 2rem;
-  height: 2rem;
-  display: flex;
+  background: var(--color-success) !important;
+  color: white !important;
+  border-radius: 50% !important;
+  width: 2.5rem !important;
+  height: 2.5rem !important;
+  display: flex !important;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
-  box-shadow: var(--shadow-md);
-  z-index: 10;
+  font-size: 1.25rem !important;
+  box-shadow: var(--shadow-lg) !important;
+  z-index: 20 !important;
+  animation: scaleIn 0.3s ease-out;
 }
 
-/* Star ratings - modern style */
-.book .rating {
+/* Star ratings - modern style with HIGHER specificity */
+.container-fluid .book .rating {
   display: flex;
-  gap: 2px;
+  gap: 3px;
   margin-top: var(--space-xs);
 }
 
-.book .rating .bi-star-fill {
-  color: #ffc107;
-  font-size: 0.875rem;
+.container-fluid .book .rating .bi-star-fill {
+  color: #ffc107 !important;
+  font-size: 1rem !important;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
 }
 
 /* ====================================
@@ -261,20 +278,20 @@
    4. SMOOTH ANIMATIONS
    ==================================== */
 
-/* Fade in animation */
+/* Fade in animation - MORE DRAMATIC */
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(30px) scale(0.95);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
 .fade-in {
-  animation: fadeIn 0.3s ease-out;
+  animation: fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Slide in from right */
@@ -570,14 +587,14 @@
     min-width: 44px;
   }
 
-  /* Better spacing on mobile */
-  .book {
-    margin-bottom: var(--space-md);
+  /* Better spacing on mobile - HIGHER specificity */
+  .container-fluid .book {
+    margin-bottom: var(--space-md) !important;
   }
 
-  /* Simplified hover states on mobile (tap instead) */
-  .book .cover:active {
-    transform: scale(0.98);
+  /* Simplified hover states on mobile (tap instead) - HIGHER specificity */
+  .container-fluid .book .cover:active {
+    transform: scale(0.98) !important;
   }
 
   /* Toast notifications on mobile */
@@ -633,8 +650,8 @@
 
 /* High contrast mode improvements */
 @media (prefers-contrast: high) {
-  .book .cover {
-    border: 2px solid var(--color-gray-900);
+  .container-fluid .book .cover {
+    border: 2px solid var(--color-gray-900) !important;
   }
 
   .btn {
