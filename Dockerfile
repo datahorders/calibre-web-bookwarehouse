@@ -7,6 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxml2-dev \
     libxslt1-dev \
     zlib1g-dev \
+    libldap2-dev \
+    libsasl2-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory
@@ -31,6 +33,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libxslt1.1 \
     zlib1g \
     unrar-free \
+    libldap-2.5-0 \
+    libsasl2-2 \
     && rm -rf /var/lib/apt/lists/*
 
 # Create app user for security
