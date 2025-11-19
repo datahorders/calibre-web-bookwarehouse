@@ -392,3 +392,34 @@ def my_requests():
                                 title=_("My Book Requests"),
                                 page="my_requests",
                                 requests=user_requests)
+
+
+@requests_bp.route("/delete-request/<int:request_id>", methods=['POST'])
+@user_login_required
+def delete_request(request_id):
+    """Delete a book request (admin only or own requests)"""
+    if not config.config_use_api_backend:
+        return jsonify({'success': False, 'error': _("Book request feature requires API backend to be enabled")}), 400
+
+    # Get the request
+    book_request = ub.session.query(ub.BookRequest).filter_by(id=request_id).first()
+
+    if not book_request:
+        return jsonify({'success': False, 'error': _("Request not found")}), 404
+
+    # Check permissions: user can delete their own requests, or admin can delete any
+    if book_request.user_id != current_user.id and not current_user.role_admin():
+        return jsonify({'success': False, 'error': _("You don't have permission to delete this request")}), 403
+
+    try:
+        # Delete the request
+        ub.session.delete(book_request)
+        ub.session.commit()
+
+        log.info(f"Book request {request_id} deleted by user {current_user.name}")
+        return jsonify({'success': True, 'message': _("Request deleted successfully")})
+
+    except Exception as e:
+        ub.session.rollback()
+        log.error(f"Error deleting book request {request_id}: {e}")
+        return jsonify({'success': False, 'error': _("Failed to delete request")}), 500
