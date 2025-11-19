@@ -117,6 +117,28 @@
   }
 }
 
+/* CRITICAL: Override caliBlur theme fixed positioning that breaks flex layout */
+/* caliBlur.css line 193-202 applies position: fixed at 768px-991px */
+@media only screen and (max-width: 991px) and (min-width: 768px) {
+  #main-nav + .col-sm-2 {
+    /* Override caliBlur's position: fixed - keep sidebar in document flow */
+    position: relative !important;
+    width: auto !important;
+    height: auto !important;
+    left: auto !important;
+    top: auto !important;
+    /* Preserve caliBlur's visual styling */
+    background: rgba(0, 0, 0, .15) !important;
+    padding: 0 5px 20px 0 !important;
+    overflow-y: auto !important;
+  }
+
+  /* Remove the pseudo-element that caliBlur adds */
+  #main-nav + .col-sm-2::after {
+    display: none !important;
+  }
+}
+
 /* On mobile, stack columns vertically */
 @media (max-width: 767px) {
   .row-fluid .col-sm-2,
