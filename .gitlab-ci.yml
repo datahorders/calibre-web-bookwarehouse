@@ -1,55 +1,85 @@
 stages:
-  - test
   - build
+  - test
+  - deploy
 
 variables:
-  PYTHON_VERSION: "3.11"
+  # Use GitLab's built-in container registry
+  IMAGE_TAG: $CI_REGISTRY/$CI_PROJECT_PATH
+  # Docker build configuration
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
 
-# Test stage - verify application can start and syntax is valid
-test:syntax:
-  stage: test
-  image: python:${PYTHON_VERSION}
-  script:
-    - echo "Checking Python syntax..."
-    - python -m py_compile cps.py
-    - python -m py_compile cps/*.py
-    - echo "Syntax check passed!"
-  only:
-    - branches
-
-test:dependencies:
-  stage: test
-  image: python:${PYTHON_VERSION}
-  script:
-    - echo "Installing dependencies..."
-    - pip install --no-cache-dir -r requirements.txt
-    - echo "Dependencies installed successfully!"
-  only:
-    - branches
-
-test:startup:
-  stage: test
-  image: python:${PYTHON_VERSION}
-  script:
-    - echo "Installing dependencies..."
-    - pip install --no-cache-dir -r requirements.txt
-    - echo "Testing application startup..."
-    - timeout 10 python cps.py || true
-    - echo "Application startup test completed!"
-  only:
-    - branches
-  allow_failure: true
-
-# Build stage - create Docker image (optional)
-build:docker:
+# Build and push Docker image
+build:
   stage: build
-  image: docker:latest
+  image: docker:24-cli
   services:
-    - docker:dind
+    - docker:24-dind
+  before_script:
+    # Login to GitLab Container Registry
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
   script:
-    - echo "Docker build would happen here"
-    - echo "Skipping for now - no Dockerfile in repository"
-  only:
-    - main
-    - master
-  when: manual
+    # Build the Docker image
+    - docker build -t $IMAGE_TAG:$CI_COMMIT_SHA .
+    - docker build -t $IMAGE_TAG:$CI_COMMIT_REF_NAME .
+
+    # Push images to registry
+    - docker push $IMAGE_TAG:$CI_COMMIT_SHA
+    - docker push $IMAGE_TAG:$CI_COMMIT_REF_NAME
+
+    # Tag and push 'latest' for master/main branch
+    - |
+      if [[ "$CI_COMMIT_REF_NAME" == "master" ]] || [[ "$CI_COMMIT_REF_NAME" == "main" ]]; then
+        docker tag $IMAGE_TAG:$CI_COMMIT_SHA $IMAGE_TAG:latest
+        docker push $IMAGE_TAG:latest
+      fi
+  rules:
+    # Run on all branches and tags
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
+# Optional: Test the Docker image
+test:
+  stage: test
+  image: docker:24-cli
+  services:
+    - docker:24-dind
+  before_script:
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+  script:
+    # Pull the image that was just built
+    - docker pull $IMAGE_TAG:$CI_COMMIT_SHA
+
+    # Run container in background
+    - docker run -d --name calibre-web-test -p 8083:8083 $IMAGE_TAG:$CI_COMMIT_SHA
+
+    # Wait for service to be ready
+    - sleep 20
+
+    # Test if the service is responding
+    - docker exec calibre-web-test python -c "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()"
+
+    # Clean up
+    - docker stop calibre-web-test
+    - docker rm calibre-web-test
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
+# Optional: Deploy to production/staging
+# deploy:
+#   stage: deploy
+#   image: docker:24-cli
+#   before_script:
+#     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+#   script:
+#     # Example: Deploy using docker-compose on remote server
+#     # - ssh user@server "docker compose pull && docker compose up -d"
+#     - echo "Deploy step - customize based on your infrastructure"
+#   rules:
+#     - if: '$CI_COMMIT_BRANCH == "master"'
+#       when: manual
+#   environment:
+#     name: production
+#     url: https://calibre-web.example.com

@@ -1,0 +1,37 @@
+services:
+  calibre-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: calibre-web:latest
+    container_name: calibre-web
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    volumes:
+      # Configuration directory - stores app.db and other settings
+      - ./config:/config
+      # Books directory - mount your Calibre library here
+      - ./books:/books
+    environment:
+      - CALIBRE_PORT=8083
+      - CALIBRE_CONFIG_DIR=/config
+      - CALIBRE_DBPATH=/books
+      # Optional: Set timezone
+      - TZ=UTC
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# Optional: Add a network if you need to connect to other services
+# networks:
+#   calibre-net:
+#     driver: bridge
+
+# Optional: Define volumes for better management
+# volumes:
+#   calibre-config:
+#   calibre-books:

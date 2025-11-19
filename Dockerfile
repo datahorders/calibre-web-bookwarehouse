@@ -1,42 +1,52 @@
 # Multi-stage build for Calibre-Web
-FROM python:3.11-slim as builder
+FROM python:3.11-slim-bookworm AS builder
 
 # Install build dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
+    libxml2-dev \
+    libxslt1-dev \
+    zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
-
-# Create virtual environment
-RUN python -m venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
-
-# Copy requirements and install Python dependencies
-COPY requirements.txt /tmp/
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
-
-# Production stage
-FROM python:3.11-slim
-
-# Install runtime dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    imagemagick \
-    ghostscript \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create calibre-web user
-RUN useradd -m -u 1000 -s /bin/bash calibre && \
-    mkdir -p /books /config && \
-    chown -R calibre:calibre /books /config
-
-# Copy virtual environment from builder
-COPY --from=builder /opt/venv /opt/venv
-ENV PATH="/opt/venv/bin:$PATH"
 
 # Set working directory
 WORKDIR /app
 
+# Copy requirements files
+COPY requirements.txt optional-requirements.txt ./
+
+# Install Python dependencies
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir -r optional-requirements.txt
+
+# Final stage
+FROM python:3.11-slim-bookworm
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    imagemagick \
+    libmagic1 \
+    libxml2 \
+    libxslt1.1 \
+    zlib1g \
+    unrar \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create app user for security
+RUN useradd -m -u 1000 -s /bin/bash calibre && \
+    mkdir -p /app /config /books && \
+    chown -R calibre:calibre /app /config /books
+
+# Set working directory
+WORKDIR /app
+
+# Copy Python dependencies from builder
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/bin /usr/local/bin
+
 # Copy application code
-COPY --chown=calibre:calibre . /app
+COPY --chown=calibre:calibre . /app/
 
 # Switch to non-root user
 USER calibre
@@ -44,9 +54,14 @@ USER calibre
 # Expose port
 EXPOSE 8083
 
+# Set environment variables
+ENV CALIBRE_PORT=8083 \
+    CALIBRE_CONFIG_DIR=/config \
+    CALIBRE_DBPATH=/books
+
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()" || exit 1
 
-# Start application
+# Run the application
 CMD ["python", "cps.py"]
