@@ -59,10 +59,31 @@
 
 /* Ensure Bootstrap 3 grid still works with Bootstrap 5 loaded */
 .row-fluid {
-  display: flex;
-  flex-wrap: wrap;
+  display: flex !important;
+  flex-wrap: wrap !important;
   margin-right: -15px;
   margin-left: -15px;
+  clear: both !important;
+  width: 100% !important;
+}
+
+/* Force navbar to clear and not interfere with content below */
+.navbar {
+  margin-bottom: 20px !important;
+  clear: both !important;
+}
+
+.navbar::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+/* Ensure container-fluid starts fresh */
+.container-fluid {
+  clear: both !important;
+  width: 100% !important;
+  display: block !important;
 }
 
 .row-fluid [class*="col-"] {
@@ -119,19 +140,34 @@
 .navbar {
   position: relative !important;
   display: block !important;
+  width: 100% !important;
+  min-height: 50px !important;
 }
 
 .navbar-header {
   float: left !important;
+  display: block !important;
 }
 
 .navbar-collapse {
   width: auto !important;
+  display: block !important;
+  overflow: visible !important;
+  border-top: 0 !important;
+  box-shadow: none !important;
+}
+
+.navbar-collapse.collapse {
+  display: block !important;
+  height: auto !important;
+  padding-bottom: 0 !important;
+  overflow: visible !important;
 }
 
 .navbar-nav {
   float: left !important;
   margin: 0 !important;
+  display: block !important;
 }
 
 .navbar-nav.navbar-right {
@@ -140,12 +176,27 @@
 
 .navbar-nav > li {
   float: left !important;
-  display: inline-block !important;
+  display: block !important;
 }
 
 .navbar-form {
   float: left !important;
   margin: 8px 0 !important;
+  display: block !important;
+}
+
+/* Ensure navbar doesn't use flexbox */
+.navbar > .container-fluid {
+  display: block !important;
+}
+
+.navbar::before,
+.navbar::after,
+.navbar-header::after,
+.navbar-collapse::after {
+  content: " ";
+  display: table;
+  clear: both;
 }
 
 /* ====================================
