@@ -80,7 +80,14 @@
 }
 
 /* Ensure container-fluid starts fresh */
-.container-fluid {
+/* CRITICAL: Override caliBlur's global position: fixed on container-fluid (line 1704) */
+.container-fluid,
+body > .container-fluid,
+body > div.container-fluid {
+  position: relative !important;
+  height: auto !important;
+  top: auto !important;
+  left: auto !important;
   clear: both !important;
   width: 100% !important;
   display: block !important;
@@ -91,6 +98,16 @@
   padding-right: 15px;
   padding-left: 15px;
   /* DO NOT set width: 100% here - it breaks the flex layout! */
+}
+
+/* Override caliBlur's global .col-sm-2 absolute positioning (line 1710) */
+body > div.container-fluid > div.row-fluid > div.col-sm-2,
+.container-fluid > .row-fluid > .col-sm-2 {
+  position: relative !important;
+  width: auto !important;
+  height: auto !important;
+  top: auto !important;
+  left: auto !important;
 }
 
 /* Bootstrap 3 col-sm-* classes - ensure they work at correct breakpoint */
