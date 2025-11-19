@@ -151,7 +151,7 @@
 
                   {% if req.cover_url %}
                   <dt>{{_('Cover')}}:</dt>
-                  <dd><img src="{{ req.cover_url }}" class="img-thumbnail" style="max-width: 150px;" alt="Cover"></dd>
+                  <dd><img src="{{ req.cover_url }}" class="img-thumbnail" style="max-width: 150px;" alt="Cover" loading="lazy" decoding="async"></dd>
                   {% endif %}
 
                   {% if req.source_url %}
