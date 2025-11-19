@@ -242,8 +242,8 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
 
 /* Ensure navbar brand aligns with nav items */
 .navbar-brand {
-  padding: 8px 15px !important;
-  line-height: 34px !important;
+  padding: 0 15px !important;
+  line-height: 50px !important;
   height: 50px !important;
   display: inline-block !important;
   /* Don't override font-size - let it use default 35px from style.css */
@@ -254,8 +254,8 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
 
 /* Override any theme-specific brand styling */
 .navbar-default .navbar-brand {
-  padding: 8px 15px !important;
-  line-height: 34px !important;
+  padding: 0 15px !important;
+  line-height: 50px !important;
   /* Keep the 35px font size from style.css */
 }
 
@@ -974,4 +974,113 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* User table - Make checkmarks horizontal instead of vertical */
+/* High specificity to override Bootstrap defaults */
+#user-table thead th .form-check,
+table#user-table thead th .form-check,
+#table_user thead th .form-check,
+table#table_user thead th .form-check,
+.table thead th .form-check {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 15px !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
+}
+
+#user-table thead th .form-check > div,
+table#user-table thead th .form-check > div,
+#table_user thead th .form-check > div,
+table#table_user thead th .form-check > div,
+.table thead th .form-check > div {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-right: 10px !important;
+  white-space: nowrap !important;
+  gap: 5px !important;
+}
+
+#user-table thead th .form-check input[type="radio"],
+table#user-table thead th .form-check input[type="radio"],
+#table_user thead th .form-check input[type="radio"],
+table#table_user thead th .form-check input[type="radio"],
+.table thead th .form-check input[type="radio"] {
+  display: inline-block !important;
+  margin: 0 5px 0 0 !important;
+  vertical-align: middle !important;
+  flex-shrink: 0 !important;
+}
+
+/* Admin table - Force proper table layout (not stacked/vertical) */
+#table_user,
+table#table_user {
+  display: table !important;
+  width: 100% !important;
+}
+
+#table_user thead,
+table#table_user thead {
+  display: table-header-group !important;
+}
+
+#table_user tbody,
+table#table_user tbody {
+  display: table-row-group !important;
+}
+
+#table_user tr,
+table#table_user tr {
+  display: table-row !important;
+}
+
+#table_user th,
+#table_user td,
+table#table_user th,
+table#table_user td {
+  display: table-cell !important;
+  vertical-align: middle !important;
+}
+
+/* Ensure checkmark icons display inline */
+#table_user td i.bi,
+table#table_user td i.bi {
+  display: inline !important;
+}
+
+/* Fix Bootstrap 5 modal backdrop - hide it like Bootstrap 3 theme does */
+.modal-backdrop.show {
+  display: none !important;
+}
+
+/* Fix identifier buttons (ISBN, etc.) - Bootstrap 5 doesn't have btn-xs */
+.identifiers .btn-xs {
+  padding: 0.25rem 0.5rem !important;
+  font-size: 0.75rem !important;
+  line-height: 1.5 !important;
+  border-radius: 0.2rem !important;
+}
+
+/* Fix format list text color - ensure readable text */
+#second a, #first a {
+  color: #333 !important;
+  text-decoration: none;
+}
+
+#second a:hover, #first a:hover {
+  color: var(--color-primary) !important;
+  text-decoration: underline;
+}
+
+/* Dark mode support for format list */
+@media (prefers-color-scheme: dark) {
+  #second a, #first a {
+    color: #e9ecef !important;
+  }
+
+  #second a:hover, #first a:hover {
+    color: var(--color-info) !important;
+  }
 }
