@@ -972,6 +972,15 @@ def render_archived_books(page, sort_param):
                                  title=name, page=page_name, order=sort_param[1])
 
 
+# ################################### Modernization Test Page ##########################################################
+
+@web.route("/test-modern")
+@login_required_if_no_ano
+def test_modern():
+    """Test page for Bootstrap 5 + HTMX + Alpine.js migration (Phase 1)"""
+    return render_title_template('test_modern.html', title="Modernization Test", page="test-modern")
+
+
 # ################################### View Books list ##################################################################
 
 
