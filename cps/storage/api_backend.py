@@ -125,7 +125,7 @@ class EBooksAPIBackend:
             log.error(f"Failed to parse API response: {str(e)}")
             return None
 
-    def list_books(self, page=1, limit=20, search=None, sort_by=None, sort_order=None, language=None, format=None, category=None, author=None, series=None, publisher=None):
+    def list_books(self, page=1, limit=20, search=None, sort_by=None, sort_order=None, language=None, format=None, category=None, author=None, series=None, publisher=None, title=None, tag=None, genre=None, min_rating=None, has_cover=None):
         """
         List books with pagination and optional search
 
@@ -141,6 +141,11 @@ class EBooksAPIBackend:
             author: Optional author name filter
             series: Optional series name filter
             publisher: Optional publisher name filter
+            title: Optional title filter (full-text search)
+            tag: Optional tag name filter
+            genre: Optional genre slug filter
+            min_rating: Optional minimum rating (0-5)
+            has_cover: Optional cover availability filter (true/false)
 
         Returns:
             Dict with keys: books (list), total (int), page (int), limit (int)
@@ -162,8 +167,10 @@ class EBooksAPIBackend:
             # Wrap in quotes for exact FTS5 matching, but not for wildcards
             if '*' in author or author.startswith('"'):
                 params['author'] = author  # Wildcard or already quoted
+                log.info(f"Author parameter (wildcard): {author}")
             else:
                 params['author'] = f'"{author}"'  # Exact match
+                log.info(f"Author parameter (exact): {params['author']}")
         if series:
             # Don't wrap series in quotes - BookWarehouse API doesn't handle quoted series names
             params['series'] = series
@@ -173,8 +180,22 @@ class EBooksAPIBackend:
                 params['publisher'] = publisher
             else:
                 params['publisher'] = f'"{publisher}"'
+        if title:
+            # Wrap in quotes for exact FTS5 matching, but not for wildcards
+            if '*' in title or title.startswith('"'):
+                params['title'] = title
+            else:
+                params['title'] = f'"{title}"'
+        if tag:
+            params['tag'] = tag
+        if genre:
+            params['genre'] = genre
+        if min_rating:
+            params['min_rating'] = min_rating
+        if has_cover:
+            params['has_cover'] = has_cover
 
-        log.debug(f"Fetching books: page={page}, limit={limit}, search={search}, sort={sort_by}, order={sort_order}, language={language}, format={format}, category={category}, author={author}")
+        log.debug(f"Fetching books: page={page}, limit={limit}, search={search}, sort={sort_by}, order={sort_order}, language={language}, format={format}, category={category}, author={author}, title={title}, tag={tag}, genre={genre}, min_rating={min_rating}, has_cover={has_cover}")
         result = self._get('/api/v1/books', params)
 
         if result and 'books' in result:

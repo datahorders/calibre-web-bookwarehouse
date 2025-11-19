@@ -13,8 +13,8 @@
   <div class="panel panel-default">
     <div class="panel-heading">
       <h4 class="panel-title">
-        <a class="accordion-toggle" data-toggle="collapse" href="#collapseone">
-          <span class="glyphicon glyphicon-plus"></span>
+        <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapseone">
+          <i class="bi bi-plus-lg"></i>
           {{_('Server Configuration')}}
         </a>
       </h4>
@@ -29,14 +29,14 @@
          <div class="form-group input-group">
           <input type="text" class="form-control" id="config_certfile" name="config_certfile" value="{% if config.config_certfile != None %}{{ config.config_certfile }}{% endif %}" autocomplete="off">
           <span class="input-group-btn">
-            <button type="button" data-toggle="modal" data-link="config_certfile" data-target="#fileModal" id="certfile_path" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
+            <button type="button" data-bs-toggle="modal" data-link="config_certfile" data-bs-target="#fileModal" id="certfile_path" class="btn btn-default"><i class="bi bi-folder-open"></i></button>
           </span>
         </div>
           <label for="config_keyfile" >{{_('SSL Keyfile location (leave it empty for non-SSL Servers)')}}</label>
          <div class="form-group input-group">
           <input type="text" class="form-control" id="config_keyfile" name="config_keyfile" value="{% if config.config_keyfile != None %}{{ config.config_keyfile }}{% endif %}" autocomplete="off">
           <span class="input-group-btn">
-            <button type="button" id="keyfile_path" data-toggle="modal" data-link="config_keyfile" data-target="#fileModal" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
+            <button type="button" id="keyfile_path" data-bs-toggle="modal" data-link="config_keyfile" data-bs-target="#fileModal" class="btn btn-default"><i class="bi bi-folder-open"></i></button>
           </span>
         </div>
         <div class="form-group">
@@ -56,8 +56,8 @@
   <div class="panel panel-default">
     <div class="panel-heading">
       <h4 class="panel-title">
-        <a class="accordion-toggle" data-toggle="collapse" href="#collapsetwo">
-          <span class="glyphicon glyphicon-plus"></span>
+        <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapsetwo">
+          <i class="bi bi-plus-lg"></i>
           {{_('Logfile Configuration')}}
         </a>
       </h4>
@@ -91,8 +91,8 @@
   <div class="panel panel-default">
     <div class="panel-heading">
       <h4 class="panel-title">
-        <a class="accordion-toggle" data-toggle="collapse" href="#collapsefour">
-          <span class="glyphicon glyphicon-plus"></span>
+        <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapsefour">
+          <i class="bi bi-plus-lg"></i>
           {{_('Feature Configuration')}}
         </a>
       </h4>
@@ -214,21 +214,21 @@
           <div class="form-group input-group">
             <input type="text" class="form-control" id="config_ldap_cacert_path" name="config_ldap_cacert_path" value="{% if config.config_ldap_cacert_path != None %}{{ config.config_ldap_cacert_path }}{% endif %}" autocomplete="off">
             <span class="input-group-btn">
-              <button type="button" id="library_path" data-toggle="modal" data-link="config_ldap_cacert_path" data-target="#fileModal" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
+              <button type="button" id="library_path" data-bs-toggle="modal" data-link="config_ldap_cacert_path" data-bs-target="#fileModal" class="btn btn-default"><i class="bi bi-folder-open"></i></button>
             </span>
           </div>
           <label for="config_ldap_cert_path">{{_('LDAP Certificate Path (Only needed for Client Certificate Authentication)')}}</label>
           <div class="form-group input-group">
             <input type="text" class="form-control" id="config_ldap_cert_path" name="config_ldap_cert_path" value="{% if config.config_ldap_cert_path != None %}{{ config.config_ldap_cert_path }}{% endif %}" autocomplete="off">
             <span class="input-group-btn">
-              <button type="button" id="library_path" data-toggle="modal" data-link="config_ldap_cert_path" data-target="#fileModal" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
+              <button type="button" id="library_path" data-bs-toggle="modal" data-link="config_ldap_cert_path" data-bs-target="#fileModal" class="btn btn-default"><i class="bi bi-folder-open"></i></button>
             </span>
           </div>
           <label for="config_ldap_key_path">{{_('LDAP Keyfile Path (Only needed for Client Certificate Authentication)')}}</label>
           <div class="form-group input-group">
             <input type="text" class="form-control" id="config_ldap_key_path" name="config_ldap_key_path" value="{% if config.config_ldap_key_path != None %}{{ config.config_ldap_key_path }}{% endif %}" autocomplete="off">
             <span class="input-group-btn">
-              <button type="button" id="library_path" data-toggle="modal" data-link="config_ldap_key_path" data-target="#fileModal" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
+              <button type="button" id="library_path" data-bs-toggle="modal" data-link="config_ldap_key_path" data-bs-target="#fileModal" class="btn btn-default"><i class="bi bi-folder-open"></i></button>
             </span>
           </div>
         </div>
@@ -318,8 +318,8 @@
   <div class="panel panel-default">
     <div class="panel-heading">
       <h4 class="panel-title">
-        <a class="accordion-toggle" data-toggle="collapse" href="#collapsefive">
-          <span class="glyphicon glyphicon-plus"></span>
+        <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapsefive">
+          <i class="bi bi-plus-lg"></i>
            {{_('External binaries')}}
         </a>
       </h4>
@@ -330,7 +330,7 @@
            <div class="form-group input-group">
            <input type="text" class="form-control" id="config_binariesdir" name="config_binariesdir" value="{% if config.config_binariesdir != None %}{{ config.config_binariesdir }}{% endif %}" autocomplete="off">
            <span class="input-group-btn">
-             <button type="button" data-toggle="modal" id="binaries_modal_path" data-link="config_binariesdir" data-folderonly="true" data-target="#fileModal" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
+             <button type="button" data-bs-toggle="modal" id="binaries_modal_path" data-link="config_binariesdir" data-folderonly="true" data-bs-target="#fileModal" class="btn btn-default"><i class="bi bi-folder-open"></i></button>
            </span>
            </div>
            <div class="form-group">
@@ -341,7 +341,7 @@
            <div class="form-group input-group">
             <input type="text" class="form-control" id="config_kepubifypath" name="config_kepubifypath" value="{% if config.config_kepubifypath != None %}{{ config.config_kepubifypath }}{% endif %}" autocomplete="off">
             <span class="input-group-btn">
-              <button type="button" id="kepubify_path" data-toggle="modal" data-link="config_kepubifypath" data-target="#fileModal" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
+              <button type="button" id="kepubify_path" data-bs-toggle="modal" data-link="config_kepubifypath" data-bs-target="#fileModal" class="btn btn-default"><i class="bi bi-folder-open"></i></button>
             </span>
           </div>
         {% if feature_support['rar'] %}
@@ -349,7 +349,7 @@
            <div class="form-group input-group">
             <input type="text" class="form-control" id="config_rarfile_location" name="config_rarfile_location" value="{% if config.config_rarfile_location != None %}{{ config.config_rarfile_location }}{% endif %}" autocomplete="off">
             <span class="input-group-btn">
-              <button type="button" id="unrar_path" data-toggle="modal" data-link="config_rarfile_location" data-target="#fileModal" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
+              <button type="button" id="unrar_path" data-bs-toggle="modal" data-link="config_rarfile_location" data-bs-target="#fileModal" class="btn btn-default"><i class="bi bi-folder-open"></i></button>
             </span>
           </div>
         {% endif %}
@@ -359,8 +359,8 @@
   <div class="panel panel-default">
     <div class="panel-heading">
       <h4 class="panel-title">
-        <a class="accordion-toggle" data-toggle="collapse" href="#collapsesix">
-          <span class="glyphicon glyphicon-plus"></span>
+        <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapsesix">
+          <i class="bi bi-plus-lg"></i>
            {{_('Security Settings')}}
         </a>
       </h4>

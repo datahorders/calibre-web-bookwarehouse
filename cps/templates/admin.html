@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 {% macro display_bool_setting(setting_value) -%}
-  {% if setting_value %}<span class="glyphicon glyphicon-ok"></span>{% else %}<span class="glyphicon glyphicon-remove"></span>{% endif %}
+  {% if setting_value %}<i class="bi bi-check-lg"></i>{% else %}<i class="bi bi-x-lg"></i>{% endif %}
 {%- endmacro %}
 {% block body %}
 <div class="container-fluid">
@@ -14,16 +14,16 @@
             <th>{{_('Email')}}</th>
             <th>{{_('Send to eReader Email')}}</th>
             <th>{{_('Downloads')}}</th>
-            <th class="hidden-xs ">{{_('Admin')}}</th>
-            <th class="hidden-xs hidden-sm">{{_('Password')}}</th>
+            <th class="d-none d-sm-block ">{{_('Admin')}}</th>
+            <th class="d-none d-md-block">{{_('Password')}}</th>
           {% if config.config_uploading %}
-            <th class="hidden-xs hidden-sm">{{_('Upload')}}</th>
+            <th class="d-none d-md-block">{{_('Upload')}}</th>
           {%  endif %}
-            <th class="hidden-xs hidden-sm">{{_('Download')}}</th>
-            <th class="hidden-xs hidden-sm hidden-md">{{_('View Books')}}</th>
-            <th class="hidden-xs hidden-sm hidden-md">{{_('Edit')}}</th>
-            <th class="hidden-xs hidden-sm hidden-md">{{_('Delete')}}</th>
-            <th class="hidden-xs hidden-sm hidden-md">{{_('Public Shelf')}}</th>
+            <th class="d-none d-md-block">{{_('Download')}}</th>
+            <th class="d-none d-lg-block">{{_('View Books')}}</th>
+            <th class="d-none d-lg-block">{{_('Edit')}}</th>
+            <th class="d-none d-lg-block">{{_('Delete')}}</th>
+            <th class="d-none d-lg-block">{{_('Public Shelf')}}</th>
         </tr>
         {% for user in allUser %}
           {% if not user.role_anonymous() or config.config_anonbrowse %}
@@ -32,16 +32,16 @@
             <td>{{user.email}}</td>
             <td>{{user.kindle_mail}}</td>
             <td>{{user.downloads.count()}}</td>
-            <td class="hidden-xs">{{ display_bool_setting(user.role_admin()) }}</td>
-            <td class="hidden-xs hidden-sm">{{ display_bool_setting(user.role_passwd()) }}</td>
+            <td class="d-none d-sm-block">{{ display_bool_setting(user.role_admin()) }}</td>
+            <td class="d-none d-md-block">{{ display_bool_setting(user.role_passwd()) }}</td>
             {% if config.config_uploading %}
-            <td class="hidden-xs hidden-sm">{{ display_bool_setting(user.role_upload()) }}</td>
+            <td class="d-none d-md-block">{{ display_bool_setting(user.role_upload()) }}</td>
             {%  endif %}
-            <td class="hidden-xs hidden-sm">{{ display_bool_setting(user.role_download()) }}</td>
-            <td class="hidden-xs hidden-sm hidden-md">{{ display_bool_setting(user.role_viewer()) }}</td>
-            <td class="hidden-xs hidden-sm hidden-md">{{ display_bool_setting(user.role_edit()) }}</td>
-            <td class="hidden-xs hidden-sm hidden-md">{{ display_bool_setting(user.role_delete_books()) }}</td>
-            <td class="hidden-xs hidden-sm hidden-md">{{ display_bool_setting(user.role_edit_shelfs()) }}</td>
+            <td class="d-none d-md-block">{{ display_bool_setting(user.role_download()) }}</td>
+            <td class="d-none d-lg-block">{{ display_bool_setting(user.role_viewer()) }}</td>
+            <td class="d-none d-lg-block">{{ display_bool_setting(user.role_edit()) }}</td>
+            <td class="d-none d-lg-block">{{ display_bool_setting(user.role_delete_books()) }}</td>
+            <td class="d-none d-lg-block">{{ display_bool_setting(user.role_edit_shelfs()) }}</td>
           </tr>
           {% endif %}
         {% endfor %}
@@ -52,7 +52,7 @@
         {% endif %}
         <a class="btn btn-default" id="admin_new_user" href="{{url_for('admin.new_user')}}">{{_('Add New User')}}</a>
       {% if (config.config_login_type == 1) %}
-        <div class="btn btn-default" id="import_ldap_users" data-toggle="modal" data-target="#StatusDialog">{{_('Import LDAP Users')}}</div>
+        <div class="btn btn-default" id="import_ldap_users" data-bs-toggle="modal" data-bs-target="#StatusDialog">{{_('Import LDAP Users')}}</div>
       {% endif %}
     </div>
   </div>
@@ -62,37 +62,37 @@
       <h2>{{_('Email Server Settings')}}</h2>
       {% if config.get_mail_server_configured() %}
         {% if config.mail_server_type == 0 %}
-        <div class="col-xs-12 col-sm-12">
+        <div class="col-12 col-sm-12">
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('SMTP Hostname')}}</div>
-            <div class="col-xs-6 col-sm-3">{{config.mail_server}}</div>
+            <div class="col-6 col-sm-3">{{_('SMTP Hostname')}}</div>
+            <div class="col-6 col-sm-3">{{config.mail_server}}</div>
           </div>
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('SMTP Port')}}</div>
-            <div class="col-xs-6 col-sm-3">{{config.mail_port}}</div>
+            <div class="col-6 col-sm-3">{{_('SMTP Port')}}</div>
+            <div class="col-6 col-sm-3">{{config.mail_port}}</div>
           </div>
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Encryption')}}</div>
-            <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.mail_use_ssl) }}</div>
+            <div class="col-6 col-sm-3">{{_('Encryption')}}</div>
+            <div class="col-6 col-sm-3">{{ display_bool_setting(config.mail_use_ssl) }}</div>
           </div>
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('SMTP Login')}}</div>
-            <div class="col-xs-6 col-sm-3">{{config.mail_login}}</div>
+            <div class="col-6 col-sm-3">{{_('SMTP Login')}}</div>
+            <div class="col-6 col-sm-3">{{config.mail_login}}</div>
           </div>
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('From Email')}}</div>
-            <div class="col-xs-6 col-sm-3">{{config.mail_from}}</div>
+            <div class="col-6 col-sm-3">{{_('From Email')}}</div>
+            <div class="col-6 col-sm-3">{{config.mail_from}}</div>
           </div>
         </div>
       {% else %}
-        <div class="col-xs-12 col-sm-12">
+        <div class="col-12 col-sm-12">
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Email Service')}}</div>
-            <div class="col-xs-6 col-sm-3">{{_('Gmail via Oauth2')}}</div>
+            <div class="col-6 col-sm-3">{{_('Email Service')}}</div>
+            <div class="col-6 col-sm-3">{{_('Gmail via Oauth2')}}</div>
           </div>
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('From Email')}}</div>
-            <div class="col-xs-6 col-sm-3">{{config.mail_gmail_token['email']}}</div>
+            <div class="col-6 col-sm-3">{{_('From Email')}}</div>
+            <div class="col-6 col-sm-3">{{config.mail_gmail_token['email']}}</div>
           </div>
         </div>
       {% endif %}
@@ -104,55 +104,55 @@
   <div class="row">
     <div class="col">
       <h2>{{_('Configuration')}}</h2>
-      <div class="col-xs-12 col-sm-6">
+      <div class="col-12 col-sm-6">
         <div class="row">
-            <div class="col-xs-6 col-sm-6">{{_('Calibre Database Directory')}}</div>
-            <div class="col-xs-6 col-sm-6">{{config.config_calibre_dir}}</div>
+            <div class="col-6 col-sm-6">{{_('Calibre Database Directory')}}</div>
+            <div class="col-6 col-sm-6">{{config.config_calibre_dir}}</div>
         </div>
         <div class="row">
-            <div class="col-xs-6 col-sm-6">{{_('Log Level')}}</div>
-            <div class="col-xs-6 col-sm-6">{{config.get_log_level()}}</div>
+            <div class="col-6 col-sm-6">{{_('Log Level')}}</div>
+            <div class="col-6 col-sm-6">{{config.get_log_level()}}</div>
         </div>
         <div class="row">
-            <div class="col-xs-6 col-sm-6">{{_('Port')}}</div>
-            <div class="col-xs-6 col-sm-6">{{config.config_port}}</div>
+            <div class="col-6 col-sm-6">{{_('Port')}}</div>
+            <div class="col-6 col-sm-6">{{config.config_port}}</div>
         </div>
         {% if kobo_support and config.config_port != config.config_external_port %}
         <div class="row">
-          <div class="col-xs-6 col-sm-6">{{_('External Port')}}</div>
-          <div class="col-xs-6 col-sm-6">{{config.config_external_port}}</div>
+          <div class="col-6 col-sm-6">{{_('External Port')}}</div>
+          <div class="col-6 col-sm-6">{{config.config_external_port}}</div>
         </div>
         {% endif %}
       </div>
-      <div class="col-xs-12 col-sm-6">
+      <div class="col-12 col-sm-6">
         <div class="row">
-            <div class="col-xs-6 col-sm-7">{{_('Books per Page')}}</div>
-            <div class="col-xs-6 col-sm-5">{{config.config_books_per_page}}</div>
+            <div class="col-6 col-sm-7">{{_('Books per Page')}}</div>
+            <div class="col-6 col-sm-5">{{config.config_books_per_page}}</div>
         </div>
         <div class="row">
-            <div class="col-xs-6 col-sm-7">{{_('Uploads')}}</div>
-            <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_uploading) }}</div>
+            <div class="col-6 col-sm-7">{{_('Uploads')}}</div>
+            <div class="col-6 col-sm-5">{{ display_bool_setting(config.config_uploading) }}</div>
         </div>
         <div class="row">
-            <div class="col-xs-6 col-sm-7">{{_('Anonymous Browsing')}}</div>
-            <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_anonbrowse) }}</div>
+            <div class="col-6 col-sm-7">{{_('Anonymous Browsing')}}</div>
+            <div class="col-6 col-sm-5">{{ display_bool_setting(config.config_anonbrowse) }}</div>
         </div>
         <div class="row">
-            <div class="col-xs-6 col-sm-7">{{_('Public Registration')}}</div>
-            <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_public_reg) }}</div>
+            <div class="col-6 col-sm-7">{{_('Public Registration')}}</div>
+            <div class="col-6 col-sm-5">{{ display_bool_setting(config.config_public_reg) }}</div>
         </div>
         <div class="row">
-            <div class="col-xs-6 col-sm-7">{{_('Magic Link Remote Login')}}</div>
-            <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_remote_login) }}</div>
+            <div class="col-6 col-sm-7">{{_('Magic Link Remote Login')}}</div>
+            <div class="col-6 col-sm-5">{{ display_bool_setting(config.config_remote_login) }}</div>
         </div>
         <div class="row">
-            <div class="col-xs-6 col-sm-7">{{_('Reverse Proxy Login')}}</div>
-            <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_allow_reverse_proxy_header_login) }}</div>
+            <div class="col-6 col-sm-7">{{_('Reverse Proxy Login')}}</div>
+            <div class="col-6 col-sm-5">{{ display_bool_setting(config.config_allow_reverse_proxy_header_login) }}</div>
         </div>
         {% if config.config_allow_reverse_proxy_header_login %}
         <div class="row">
-            <div class="col-xs-6 col-sm-7">{{_('Reverse Proxy Header Name')}}</div>
-            <div class="col-xs-6 col-sm-5">{{ config.config_reverse_proxy_login_header_name }}</div>
+            <div class="col-6 col-sm-7">{{_('Reverse Proxy Header Name')}}</div>
+            <div class="col-6 col-sm-5">{{ config.config_reverse_proxy_login_header_name }}</div>
         </div>
         {% endif %}
       </div>
@@ -165,30 +165,30 @@
   <div class="row">
     <div class="col">
       <h2>{{_('Scheduled Tasks')}}</h2>
-        <div class="col-xs-12 col-sm-12 scheduled_tasks_details">
+        <div class="col-12 col-sm-12 scheduled_tasks_details">
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Start Time')}}</div>
-            <div class="col-xs-6 col-sm-3">{{schedule_time}}</div>
+            <div class="col-6 col-sm-3">{{_('Start Time')}}</div>
+            <div class="col-6 col-sm-3">{{schedule_time}}</div>
           </div>
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Maximum Duration')}}</div>
-            <div class="col-xs-6 col-sm-3">{{schedule_duration}}</div>
+            <div class="col-6 col-sm-3">{{_('Maximum Duration')}}</div>
+            <div class="col-6 col-sm-3">{{schedule_duration}}</div>
           </div>
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Generate Thumbnails')}}</div>
-            <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.schedule_generate_book_covers) }}</div>
+            <div class="col-6 col-sm-3">{{_('Generate Thumbnails')}}</div>
+            <div class="col-6 col-sm-3">{{ display_bool_setting(config.schedule_generate_book_covers) }}</div>
           </div>
           <!--div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Generate series cover thumbnails')}}</div>
-            <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.schedule_generate_series_covers) }}</div>
+            <div class="col-6 col-sm-3">{{_('Generate series cover thumbnails')}}</div>
+            <div class="col-6 col-sm-3">{{ display_bool_setting(config.schedule_generate_series_covers) }}</div>
           </div-->
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Reconnect Calibre Database')}}</div>
-            <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.schedule_reconnect) }}</div>
+            <div class="col-6 col-sm-3">{{_('Reconnect Calibre Database')}}</div>
+            <div class="col-6 col-sm-3">{{ display_bool_setting(config.schedule_reconnect) }}</div>
           </div>
           <div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Generate Metadata Backup Files')}}</div>
-            <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.schedule_metadata_backup) }}</div>
+            <div class="col-6 col-sm-3">{{_('Generate Metadata Backup Files')}}</div>
+            <div class="col-6 col-sm-3">{{ display_bool_setting(config.schedule_metadata_backup) }}</div>
           </div>
 
         </div>
@@ -205,15 +205,15 @@
     <a class="btn btn-default" id="logfile" href="{{url_for('admin.view_logfile')}}">{{_('View Logs')}}</a>
   </div>
   <div class="row form-group">
-    <div class="btn btn-default" id="restart_database" data-toggle="modal" data-target="#StatusDialog">{{_('Reconnect Calibre Database')}}</div>
+    <div class="btn btn-default" id="restart_database" data-bs-toggle="modal" data-bs-target="#StatusDialog">{{_('Reconnect Calibre Database')}}</div>
   </div>
   <div class="row form-group">
-    <div class="btn btn-default" id="admin_restart" data-toggle="modal" data-target="#RestartDialog">{{_('Restart')}}</div>
-    <div class="btn btn-default" id="admin_stop" data-toggle="modal" data-target="#ShutdownDialog">{{_('Shutdown')}}</div>
+    <div class="btn btn-default" id="admin_restart" data-bs-toggle="modal" data-bs-target="#RestartDialog">{{_('Restart')}}</div>
+    <div class="btn btn-default" id="admin_stop" data-bs-toggle="modal" data-bs-target="#ShutdownDialog">{{_('Shutdown')}}</div>
   </div>
 {% if config.schedule_metadata_backup %}
   <div class="row form-group">
-    <div class="btn btn-default" id="metadata_backup" data-toggle="modal" data-target="#StatusDialog">{{_('Queue all books for metadata backup')}}</div>
+    <div class="btn btn-default" id="metadata_backup" data-bs-toggle="modal" data-bs-target="#StatusDialog">{{_('Queue all books for metadata backup')}}</div>
   </div>
 {%  endif %}
   <div class="row">
@@ -222,7 +222,7 @@
       <table class="table table-striped" id="update_table">
         <thead>
           <tr>
-              <th class="col-xs-3">{{_('Version')}}</th>
+              <th class="col-3">{{_('Version')}}</th>
               <th class="col-xl-8">{{_('Details')}}</th>
           </tr>
         </thead>
@@ -237,7 +237,7 @@
       {%  if feature_support['updater'] %}
       <div class="hidden" id="update_error"> <span>{{update_error}}</span></div>
       <div class="btn btn-primary" id="check_for_update">{{_('Check for Update')}}</div>
-      <div class="btn btn-primary hidden" id="perform_update" data-toggle="modal" data-target="#StatusDialog">{{_('Perform Update')}}</div>
+      <div class="btn btn-primary hidden" id="perform_update" data-bs-toggle="modal" data-bs-target="#StatusDialog">{{_('Perform Update')}}</div>
       {%  endif %}
     </div>
   </div>
@@ -256,7 +256,7 @@
           </div>
           <p></p>
         <button type="button" class="btn btn-default" id="restart" >{{_('OK')}}</button>
-        <button type="button" class="btn btn-default" data-dismiss="modal">{{_('Cancel')}}</button>
+        <button type="button" class="btn btn-default" data-bs-dismiss="modal">{{_('Cancel')}}</button>
       </div>
     </div>
   </div>
@@ -269,8 +269,8 @@
       </div>
       <div class="modal-body text-center">
         <p>{{_('Are you sure you want to shutdown?')}}</p>
-        <button type="button" class="btn btn-default" id="shutdown" data-dismiss="modal">{{_('OK')}}</button>
-        <button type="button" class="btn btn-default" data-dismiss="modal">{{_('Cancel')}}</button>
+        <button type="button" class="btn btn-default" id="shutdown" data-bs-dismiss="modal">{{_('OK')}}</button>
+        <button type="button" class="btn btn-default" data-bs-dismiss="modal">{{_('Cancel')}}</button>
       </div>
     </div>
   </div>
@@ -289,7 +289,7 @@
           <p></p>
          <div id="DialogContent"></div>
           <p></p>
-        <button type="button" class="btn btn-default hidden" id="DialogFinished" data-dismiss="modal">{{_('OK')}}</button>
+        <button type="button" class="btn btn-default hidden" id="DialogFinished" data-bs-dismiss="modal">{{_('OK')}}</button>
       </div>
     </div>
   </div>

@@ -24,6 +24,63 @@
       <input type="text" class="form-control" name="authors" id="authors" value="" placeholder="{{_('e.g. J.K. Rowling or J.K.*')}}">
     </div>
 
+    <div class="form-group">
+      <label for="series">{{_('Series')}}</label>
+      <input type="text" class="form-control" name="series" id="series" value="" placeholder="{{_('e.g. Harry Potter')}}">
+    </div>
+
+    <div class="form-group">
+      <label for="publisher">{{_('Publisher')}}</label>
+      <input type="text" class="form-control" name="publisher" id="publisher" value="" placeholder="{{_('e.g. Scholastic or Schol*')}}">
+    </div>
+
+    <div class="form-group">
+      <label for="tag">{{_('Tag')}}</label>
+      <input type="text" class="form-control" name="tag" id="tag" value="" placeholder="{{_('e.g. Fantasy')}}">
+    </div>
+
+    <div class="form-group">
+      <label for="genre">{{_('Genre')}}</label>
+      <input type="text" class="form-control" name="genre" id="genre" value="" placeholder="{{_('e.g. fiction')}}">
+    </div>
+
+    <div class="form-group">
+      <label for="language">{{_('Language')}}</label>
+      <input type="text" class="form-control" name="language" id="language" value="" placeholder="{{_('e.g. en, de, fr')}}">
+    </div>
+
+    <div class="form-group">
+      <label for="format">{{_('File Format')}}</label>
+      <select class="form-control" name="format" id="format">
+        <option value="">{{_('Any Format')}}</option>
+        <option value="epub">EPUB</option>
+        <option value="pdf">PDF</option>
+        <option value="mobi">MOBI</option>
+        <option value="azw3">AZW3</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="min_rating">{{_('Minimum Rating')}}</label>
+      <select class="form-control" name="min_rating" id="min_rating">
+        <option value="">{{_('Any Rating')}}</option>
+        <option value="1">1 ★</option>
+        <option value="2">2 ★★</option>
+        <option value="3">3 ★★★</option>
+        <option value="4">4 ★★★★</option>
+        <option value="5">5 ★★★★★</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="has_cover">{{_('Cover Image')}}</label>
+      <select class="form-control" name="has_cover" id="has_cover">
+        <option value="">{{_('Any')}}</option>
+        <option value="true">{{_('Has Cover')}}</option>
+        <option value="false">{{_('No Cover')}}</option>
+      </select>
+    </div>
+
     <button id="btnSearchSubmit" type="submit" class="btn btn-primary">{{_('Submit')}}</button>
     <a href="{{url_for('web.index')}}" class="btn btn-default">{{_('Cancel')}}</a>
   </form>
