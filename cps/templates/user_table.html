@@ -115,6 +115,26 @@
 <link href="{{ url_for('static', filename='css/libs/bootstrap-table.min.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='css/libs/bootstrap-editable.css') }}" rel="stylesheet">
 <link href="{{ url_for('static', filename='css/libs/bootstrap-select.min.css') }}" rel="stylesheet" >
+<style>
+/* Make checkmarks horizontal instead of vertical */
+#user-table thead th .form-check {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 15px !important;
+  align-items: center !important;
+}
+
+#user-table thead th .form-check > div {
+  display: inline-block !important;
+  margin-right: 10px !important;
+}
+
+#user-table thead th .form-check input[type="radio"] {
+  display: inline !important;
+  margin-right: 5px !important;
+  vertical-align: middle !important;
+}
+</style>
 {% endblock %}
 {% block body %}
 <h2 class="{{page}}">{{_(title)}}</h2>
