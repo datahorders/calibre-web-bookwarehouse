@@ -224,6 +224,50 @@ def send_mail(book_id, book_format, convert, ereader_mail, calibrepath, user_id)
         # returns None if success, otherwise errormessage
         return convert_book_format(book_id, calibrepath, 'azw3', book_format.lower(), user_id, ereader_mail)
 
+    # For API backend, download the book file first
+    if config.config_use_api_backend:
+        import requests
+        import tempfile
+        import os
+
+        # Get download URL from API
+        download_url = calibre_db.get_download_url(book_id)
+        if not download_url:
+            return _("Could not get download URL from API")
+
+        try:
+            # Download the book file to a temporary location
+            response = requests.get(download_url, stream=True, timeout=60)
+            response.raise_for_status()
+
+            # Create temp file
+            temp_dir = tempfile.gettempdir()
+            filename = f"{book.title}.{book_format.lower()}"
+            # Sanitize filename
+            filename = get_valid_filename(filename)
+            temp_path = os.path.join(temp_dir, filename)
+
+            # Write to temp file
+            with open(temp_path, 'wb') as f:
+                for chunk in response.iter_content(chunk_size=8192):
+                    f.write(chunk)
+
+            # Send email with temp file
+            link = '<a href="{}">{}</a>'.format(url_for('web.show_book', book_id=book_id), escape(book.title))
+            email_text = N_("%(book)s send to eReader", book=link)
+            for email in ereader_mail.split(','):
+                email = strip_whitespaces(email)
+                # Use temp_dir as path and filename as the file
+                WorkerThread.add(user_id, TaskEmail(_("Send to eReader"), temp_dir, filename,
+                                 config.get_mail_settings(), email,
+                                 email_text, _('This Email has been sent via Calibre-Web.'), book.id))
+            return None
+
+        except Exception as e:
+            log.error(f"Error downloading book from API: {e}")
+            return _("Error downloading book from API: %(error)s", error=str(e))
+
+    # Local database - use existing logic
     for entry in iter(book.data):
         if entry.format.upper() == book_format.upper():
             converted_file_name = entry.name + '.' + book_format.lower()
@@ -1135,8 +1179,8 @@ def get_download_link(book_id, book_format, client):
         import requests
         from flask import Response, flash
 
-        download_url = f"{config.config_api_url}/api/v1/books/{book_id}/download"
-        log.info(f'Downloading book: {book.title} for {current_user.name}')
+        download_url = f"{config.config_api_url}/api/v1/books/{book_id}/download?format={book_format}"
+        log.info(f'Downloading book: {book.title} ({book_format}) for {current_user.name}')
 
         headers = {'X-API-Key': config.config_api_key}
 
