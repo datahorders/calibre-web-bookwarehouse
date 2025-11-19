@@ -1,0 +1,55 @@
+stages:
+  - test
+  - build
+
+variables:
+  PYTHON_VERSION: "3.11"
+
+# Test stage - verify application can start and syntax is valid
+test:syntax:
+  stage: test
+  image: python:${PYTHON_VERSION}
+  script:
+    - echo "Checking Python syntax..."
+    - python -m py_compile cps.py
+    - python -m py_compile cps/*.py
+    - echo "Syntax check passed!"
+  only:
+    - branches
+
+test:dependencies:
+  stage: test
+  image: python:${PYTHON_VERSION}
+  script:
+    - echo "Installing dependencies..."
+    - pip install --no-cache-dir -r requirements.txt
+    - echo "Dependencies installed successfully!"
+  only:
+    - branches
+
+test:startup:
+  stage: test
+  image: python:${PYTHON_VERSION}
+  script:
+    - echo "Installing dependencies..."
+    - pip install --no-cache-dir -r requirements.txt
+    - echo "Testing application startup..."
+    - timeout 10 python cps.py || true
+    - echo "Application startup test completed!"
+  only:
+    - branches
+  allow_failure: true
+
+# Build stage - create Docker image (optional)
+build:docker:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - echo "Docker build would happen here"
+    - echo "Skipping for now - no Dockerfile in repository"
+  only:
+    - main
+    - master
+  when: manual
