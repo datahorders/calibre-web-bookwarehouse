@@ -1,3 +1,7 @@
+Some features need the extension of the Book Warehouse API to finish (Wildcardsearch for author letter search; 
+endpoints for series, authors, publishers; request is failing on final import)
+
+-------------
 # Calibre-Web
 
 Calibre-Web is a web app that offers a clean and intuitive interface for browsing, reading, and downloading eBooks using a valid [Calibre](https://calibre-ebook.com) database.
