@@ -277,6 +277,29 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
 }
 
 /* ====================================
+   1.9. BOOK DETAIL VIEW IMPROVEMENTS
+   ==================================== */
+
+/* Fix description text size in detail view */
+.comments {
+  font-size: 0.95rem !important;
+  line-height: 1.6 !important;
+  color: var(--color-gray-700);
+}
+
+.comments p {
+  font-size: 0.95rem !important;
+  line-height: 1.6 !important;
+  margin-bottom: 1rem;
+}
+
+.comments h3 {
+  font-size: 1.25rem !important;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+/* ====================================
    2. MODERN BOOK CARDS
    ==================================== */
 
