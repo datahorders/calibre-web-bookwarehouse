@@ -485,9 +485,13 @@ var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
 
 ## Phase 8: jQuery Analysis & Optimization
 
-### Status: ⚠️ IN PROGRESS
+### Status: ⚠️ PARTIALLY COMPLETE (Phase 8a ✅ Complete)
 
 **Goal**: Analyze jQuery usage and optimize where practical while maintaining compatibility with existing libraries.
+
+**Phase 8a**: Remove unused JavaScript libraries → ✅ **COMPLETE** (7.3KB saved)
+**Phase 8b**: Optimize AJAX calls with HTMX → ⏸️ **DEFERRED** (UX improvements)
+**Phase 9+**: Long-term library replacements → 📅 **FUTURE WORK**
 
 ### Reality Check: Why Complete jQuery Removal Isn't Practical
 
@@ -581,11 +585,42 @@ Instead of "Complete jQuery Removal", we're adopting a **"Modern Hybrid Stack"**
 
 ### Realistic Optimization Opportunities
 
-#### 1. Remove Unused Libraries (Phase 8a)
-**Target**: ~10-20KB savings
-- Audit `intention.js`, `context.js`, `plugins.js`
-- Remove if not actually used
-- Test thoroughly before removal
+#### 1. Remove Unused Libraries (Phase 8a) ✅ COMPLETE
+**Target**: ~10-20KB savings → **Actual**: ~7.3KB savings
+
+**Audit Results**:
+- ✅ `intention.js` (5.8KB) - **REMOVED** - Unused responsive framework
+- ✅ `context.js` (1.5KB) - **REMOVED** - Unused context detection library
+- ❌ `plugins.js` (80KB) - **KEPT** - Contains TouchSwipe + Isotope (actively used)
+
+**Libraries Removed**:
+1. **intention.js** - Responsive design framework using `data-intent-*` attributes
+   - Not used anywhere in templates or JavaScript
+   - No `data-intent` or `data-in` attributes found
+   - Safe to remove
+
+2. **context.js** - Auto-detects device contexts (width, orientation, touch, highres)
+   - Companion library for intention.js
+   - No API calls found in codebase
+   - Safe to remove
+
+**Libraries Kept** (found to be actively used):
+1. **plugins.js** (80KB) - Contains two essential libraries:
+   - **TouchSwipe** - Touch/swipe gestures for comic reader and text reader
+     - Used in `kthoom.js` (comic reader)
+     - Used in `reading/txt_reader.js` (text reader)
+   - **Isotope** - Grid layout and masonry
+     - Used in `main.js` (book discovery grid)
+     - Used in `filter_grid.js` (grid filtering)
+
+**Bundle Size Impact**:
+- Before: ~550KB JS
+- After: ~543KB JS
+- **Savings**: 7.3KB (1.3% reduction)
+
+**Changes Made**:
+- Removed script tags from `layout.html` (lines 275-276)
+- Added comment documenting removal and savings
 
 #### 2. Optimize Existing AJAX Calls (Phase 8b)
 **Target**: Improved UX, no size savings
@@ -608,7 +643,8 @@ Instead of "Complete jQuery Removal", we're adopting a **"Modern Hybrid Stack"**
 **Realistic Bundle Size**:
 - **Before modernization**: ~600KB JS (Bootstrap 3 + jQuery + libraries)
 - **After Phases 1-7**: ~550KB JS (Bootstrap 5 + HTMX + Alpine + jQuery + libraries)
-- **Potential with library removal**: ~530KB JS (remove unused libs)
+- **After Phase 8a**: ~543KB JS (removed intention.js + context.js)
+- **Potential future**: ~520KB JS (if more unused libs found)
 
 **The Real Win**: Not bundle size, but **modern development experience**:
 - ✅ Declarative UI with HTMX
