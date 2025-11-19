@@ -8,14 +8,15 @@ services:
     volumes:
       # Configuration directory - stores app.db and other settings
       - ./config:/config
-      # Books directory - mount your Calibre library here
-      - ./books:/books
     environment:
       - CALIBRE_PORT=8083
       - CALIBRE_CONFIG_DIR=/config
-      - CALIBRE_DBPATH=/books
       # Optional: Set timezone
       - TZ=UTC
+      # EbookProxyDB backend configuration (configure via web UI)
+      # - STORAGE_BACKEND=ebookproxydb
+      # - EBOOKPROXYDB_ENDPOINT=https://ebooks-api.zenterprise.org
+      # - EBOOKPROXYDB_API_KEY=your-api-key-here
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()"]
       interval: 30s
