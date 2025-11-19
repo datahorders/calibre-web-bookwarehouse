@@ -6,7 +6,7 @@
   <h2 class="random-books">{{_('Discover (Random Books)')}}</h2>
   <div class="row display-flex">
    {% for entry in random %}
-    <div class="col-sm-3 col-lg-2 col-6 book session" id="books_rand">
+    <div class="col-sm-3 col-lg-2 col-6 book session fade-in" id="books_rand">
       <div class="cover">
           <a href="{{ url_for('web.show_book', book_id=entry.Books.id) }}" {% if simple==false %}data-bs-toggle="modal" data-bs-target="#bookDetailsModal" data-remote="false"{% endif %}>
               <span class="img" title="{{ entry.Books.title }}">
@@ -14,6 +14,15 @@
                 {% if entry[2] == True %}<span class="badge read bi bi-check-lg"></span>{% endif %}
               </span>
           </a>
+          <!-- Quick Actions (Phase 9 - Modern UX) -->
+          <div class="quick-actions">
+            <a href="{{ url_for('web.show_book', book_id=entry.Books.id) }}" class="btn btn-sm btn-light" title="{{_('View Details')}}">
+              <i class="bi bi-eye"></i>
+            </a>
+            {% if entry.Books.has_cover %}<a href="{{ url_for('web.get_cover', book_id=entry.Books.id) }}" class="btn btn-sm btn-light" title="{{_('Download Cover')}}">
+              <i class="bi bi-image"></i>
+            </a>{% endif %}
+          </div>
       </div>
       <div class="meta">
         <a href="{{ url_for('web.show_book', book_id=entry.Books.id) }}" {% if simple==false %}data-bs-toggle="modal" data-bs-target="#bookDetailsModal" data-remote="false"{% endif %}>
@@ -89,7 +98,7 @@
   <div class="row display-flex">
     {% if entries[0] %}
     {% for entry in entries %}
-    <div class="col-sm-3 col-lg-2 col-6 book session" id="books">
+    <div class="col-sm-3 col-lg-2 col-6 book session fade-in" id="books" style="animation-delay: {{ (loop.index0 * 0.05)|round(2) }}s">
       <div class="cover">
           <a href="{{ url_for('web.show_book', book_id=entry.Books.id) }}" {% if simple==false %}data-bs-toggle="modal" data-bs-target="#bookDetailsModal" data-remote="false"{% endif %}>
             <span class="img" title="{{ entry.Books.title }}">
@@ -97,6 +106,15 @@
               {% if entry[2] == True %}<span class="badge read bi bi-check-lg"></span>{% endif %}
             </span>
           </a>
+          <!-- Quick Actions (Phase 9 - Modern UX) -->
+          <div class="quick-actions">
+            <a href="{{ url_for('web.show_book', book_id=entry.Books.id) }}" class="btn btn-sm btn-light" title="{{_('View Details')}}">
+              <i class="bi bi-eye"></i>
+            </a>
+            {% if entry.Books.has_cover %}<a href="{{ url_for('web.get_cover', book_id=entry.Books.id) }}" class="btn btn-sm btn-light" title="{{_('Download Cover')}}">
+              <i class="bi bi-image"></i>
+            </a>{% endif %}
+          </div>
       </div>
       <div class="meta">
         <a href="{{ url_for('web.show_book', book_id=entry.Books.id) }}" {% if simple==false %}data-bs-toggle="modal" data-bs-target="#bookDetailsModal" data-remote="false"{% endif %}>
