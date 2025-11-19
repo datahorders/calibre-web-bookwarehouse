@@ -49,6 +49,11 @@ try:
     wtf_present = True
 except ImportError:
     wtf_present = False
+try:
+    from flask_compress import Compress
+    compress_present = True
+except ImportError:
+    compress_present = False
 
 
 mimetypes.init()
@@ -118,6 +123,9 @@ else:
 def create_app():
     if csrf:
         csrf.init_app(app)
+
+    if compress_present:
+        Compress(app)
 
     cli_param.init()
 
