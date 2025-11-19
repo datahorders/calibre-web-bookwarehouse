@@ -88,9 +88,9 @@
 
 .row-fluid [class*="col-"] {
   position: relative;
-  width: 100%;
   padding-right: 15px;
   padding-left: 15px;
+  /* DO NOT set width: 100% here - it breaks the flex layout! */
 }
 
 /* Bootstrap 3 col-sm-* classes - ensure they work at correct breakpoint */
@@ -100,16 +100,20 @@
   .container-fluid > .row-fluid > .col-sm-2 {
     flex: 0 0 16.666667% !important;
     max-width: 16.666667% !important;
-    width: 16.666667% !important;
+    width: auto !important;
     position: relative !important;
+    float: none !important;
+    display: block !important;
   }
 
   .row-fluid .col-sm-10,
   .container-fluid > .row-fluid > .col-sm-10 {
     flex: 0 0 83.333333% !important;
     max-width: 83.333333% !important;
-    width: 83.333333% !important;
+    width: auto !important;
     position: relative !important;
+    float: none !important;
+    display: block !important;
   }
 }
 
