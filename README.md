@@ -32,7 +32,7 @@ Calibre-Web is a web app that offers a clean and intuitive interface for browsin
 
 *This software is a fork of [library](https://github.com/mutschler/calibreserver) and licensed under the GPL v3 License.*
 
-![Main screen](https://gitlab.zenterprise.org/zendrive-users/calibre-web/main.png)
+![Main screen](https://gitlab.zenterprise.org/zendrive-users/calibre-web/-/blob/main/main.png?ref_type=heads)
 
 ## Features
 
