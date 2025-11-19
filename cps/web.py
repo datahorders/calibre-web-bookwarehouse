@@ -402,12 +402,60 @@ def render_books_list(data, sort_param, book_id, page):
         offset = int(int(config.config_books_per_page) * (page - 1))
         return render_search_results(term, offset, order, config.config_books_per_page)
     elif data == "advsearch":
-        # API backend doesn't support advanced search
-        if config.config_use_api_backend:
-            flash(_("Advanced search is not supported with the API backend. Please use the simple search."), category="error")
-            return redirect(url_for('search.simple_search'))
         term = json.loads(flask_session.get('query', '{}'))
         offset = int(int(config.config_books_per_page) * (page - 1))
+
+        # API backend uses backend.list_books() with filter parameters
+        if config.config_use_api_backend:
+            # Extract parameters from the session
+            result = calibre_db.backend.list_books(
+                page=page,
+                limit=config.config_books_per_page,
+                author=term.get('authors'),
+                title=term.get('title'),
+                series=term.get('series'),
+                publisher=term.get('publisher'),
+                language=term.get('language'),
+                format=term.get('format'),
+                tag=term.get('tag'),
+                genre=term.get('genre'),
+                min_rating=term.get('min_rating'),
+                has_cover=term.get('has_cover'),
+                sort_by='title',  # Default sort
+                sort_order='asc'
+            )
+
+            if not result or 'books' not in result:
+                entries = []
+                total = 0
+            else:
+                # Convert API books to APIBook objects
+                from .api_db import APIBook
+                books = [APIBook(book_data) for book_data in result.get('books', [])]
+
+                # Wrap in Result object for template compatibility
+                Result = type('Result', (), {})
+                entries = []
+                for book in books:
+                    result_obj = Result()
+                    result_obj.Books = book
+                    entries.append(result_obj)
+
+                # Get total from pagination
+                pagination_data = result.get('pagination', {})
+                total = pagination_data.get('total', 0) if pagination_data else result.get('total', 0)
+
+            pagination = Pagination(page, config.config_books_per_page, total)
+
+            return render_title_template('search.html',
+                                       adv_searchterm=term,
+                                       entries=entries,
+                                       result_count=total,
+                                       title=_("Advanced Search"),
+                                       page="search",
+                                       pagination=pagination)
+
+        # Local database advanced search
         return render_adv_search_results(term, offset, order, config.config_books_per_page)
     else:
         website = data or "newest"
@@ -431,10 +479,27 @@ def render_books_list(data, sort_param, book_id, page):
 
 def render_discover_books(book_id):
     if current_user.check_visibility(constants.SIDEBAR_RANDOM):
-        entries, __, ___ = calibre_db.fill_indexpage(1, 0, db.Books, True, [func.randomblob(2)],
-                                                            join_archive_read=True,
-                                                            config_read_column=config.config_read_column)
-        pagination = Pagination(1, config.config_books_per_page, config.config_books_per_page)
+        import random
+        # Fetch multiple pages of books to have a larger pool for randomization
+        # Fetch 20 pages worth of books (e.g., 400 books if 20 per page)
+        num_pages_to_fetch = 20
+        all_entries = []
+
+        for page_num in range(1, num_pages_to_fetch + 1):
+            entries, __, ___ = calibre_db.fill_indexpage(page_num, 0, db.Books, True, None,
+                                                                join_archive_read=True,
+                                                                config_read_column=config.config_read_column)
+            if entries:
+                all_entries.extend(entries)
+            else:
+                break  # No more books available
+
+        # Shuffle the entire pool
+        random.shuffle(all_entries)
+        # Show only one page worth of the shuffled results
+        entries = all_entries[:config.config_books_per_page]
+        pagination = Pagination(1, config.config_books_per_page, len(entries))
+
         return render_title_template('index.html', random=false(), entries=entries, pagination=pagination, id=book_id,
                                      title=_("Discover (Random Books)"), page="discover")
     else:
@@ -1403,6 +1468,37 @@ def series_list():
 @login_required_if_no_ano
 def formats_list():
     if current_user.check_visibility(constants.SIDEBAR_FORMAT):
+        # Use API backend if enabled
+        if config.config_use_api_backend:
+            # Static list of supported formats
+            known_formats = ['EPUB', 'PDF', 'MOBI', 'AZW3']
+
+            # Determine sort order
+            if current_user.get_view_property('formats', 'dir') == 'desc':
+                known_formats.reverse()
+                order_no = 0
+            else:
+                order_no = 1
+
+            # Create simple entries - just format name, no count
+            entries = []
+            for fmt in known_formats:
+                # Create object with both .format attribute and indexed access
+                class FormatEntry:
+                    def __init__(self, format_str):
+                        self.format = format_str
+                    def __getitem__(self, index):
+                        # Return empty string for count (entry[1])
+                        return '' if index == 1 else None
+
+                entry = FormatEntry(fmt)
+                entries.append(entry)
+
+            return render_title_template('list.html', entries=entries, folder='web.books_list',
+                                      charlist=list(), title=_("File formats list"), page="formatslist",
+                                      data='formats', order=order_no)
+
+        # Original Calibre database implementation
         if current_user.get_view_property('formats', 'dir') == 'desc':
             order = db.Data.format.desc()
             order_no = 0
