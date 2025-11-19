@@ -974,6 +974,25 @@ class APIDatabase:
         log.debug(f"Returning entries: {entries}")
         return entries
 
+    def speaking_language(self, languages=None, return_all_languages=False, with_count=False, reverse_order=False):
+        """
+        Get speaking languages (compatible with db.py interface)
+
+        For API backend, language metadata is not available in the same format.
+        Returns empty list for now.
+
+        Args:
+            languages: Optional list of languages (ignored)
+            return_all_languages: Whether to return all languages (ignored)
+            with_count: Whether to include book counts (ignored)
+            reverse_order: Whether to reverse sort order (ignored)
+
+        Returns:
+            Empty list (language filtering not supported in API mode)
+        """
+        log.debug("speaking_language called - returning empty list for API backend")
+        return []
+
     def get_search_results(self, term, config, offset=None, order=None, limit=None, *join):
         """
         Search books (compatible with db.py interface used by basic.py)

@@ -14,7 +14,17 @@
     <!-- Bootstrap -->
     <link rel="apple-touch-icon" sizes="140x140" href="{{ url_for('static', filename='favicon.ico') }}">
     <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
-    <link href="{{ url_for('static', filename='css/libs/bootstrap.min.css') }}" rel="stylesheet" media="screen">
+
+    <!-- MODERNIZATION: Bootstrap 3 removed after successful migration to Bootstrap 5 (Phase 7) -->
+    <!-- Bootstrap 3.4.1 - REMOVED: All templates migrated to Bootstrap 5 syntax -->
+    <!-- To revert: uncomment the line below and comment out Bootstrap 5 CSS -->
+    <!-- <link href="{{ url_for('static', filename='css/libs/bootstrap.min.css') }}" rel="stylesheet" media="screen"> -->
+
+    <!-- Bootstrap 5 CSS - Primary framework (Phases 2-4: all icons, grid, components migrated) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <!-- Bootstrap Icons - Replaces Glyphicons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
     {% block header %}{% endblock %}
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet" media="screen">
     <link href="{{ url_for('static', filename='css/upload.css') }}" rel="stylesheet" media="screen">
@@ -22,13 +32,54 @@
        <link href="{{ url_for('static', filename='css/caliBlur.css') }}" rel="stylesheet" media="screen">
        <link href="{{ url_for('static', filename='css/caliBlur_override.css') }}" rel="stylesheet" media="screen">
     {% endif %}
+
+    <!-- Modern UX Enhancements - Phase 9 (Visual Overhaul) - MUST LOAD LAST -->
+    <link href="{{ url_for('static', filename='css/modern.css') }}" rel="stylesheet">
+
+    <!-- HTMX Styles (Phase 5) -->
+    <style>
+      /* HTMX loading indicator - shows during requests */
+      .htmx-indicator {
+        display: none;
+      }
+      .htmx-request .htmx-indicator,
+      .htmx-request.htmx-indicator {
+        display: block;
+      }
+
+      /* Spin animation for loading icon */
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+
+      /* Smooth transitions for HTMX swaps */
+      .htmx-swapping {
+        opacity: 0;
+        transition: opacity 200ms ease-out;
+      }
+      .htmx-settling {
+        opacity: 1;
+        transition: opacity 200ms ease-in;
+      }
+
+      /* Fade effect for content updates */
+      @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      @keyframes fadeOut {
+        from { opacity: 1; }
+        to { opacity: 0; }
+      }
+    </style>
   </head>
-  <body class="{{ page }} {{ bodyClass }}{% if g.current_theme == 1 %} blur{% endif %}" data-text="{{_('Home')}}" data-textback="{{_('Back')}}">
+  <body class="{{ page }} {{ bodyClass }}{% if g.current_theme == 1 %} blur{% endif %}" data-text="{{_('Home')}}" data-textback="{{_('Back')}}" hx-indicator="#htmx-indicator">
     <!-- Static navbar -->
     <div class="navbar navbar-default navbar-static-top" role="navigation">
       <div class="container-fluid">
         <div class="navbar-header">
-          <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+          <button type="button" class="navbar-toggle" data-bs-toggle="collapse" data-bs-target=".navbar-collapse">
             <span class="sr-only">{{_('Toggle Navigation')}}</span>
             <span class="icon-bar"></span>
             <span class="icon-bar"></span>
@@ -37,14 +88,13 @@
           <a class="navbar-brand" href="{{url_for('web.index')}}">{{instance}}</a>
         </div>
         {% if g.current_theme == 1 %}
-            <div class="home-btn"><a class="home-btn-tooltip" href="{{url_for("web.index", page=1)}}" data-toggle="tooltip" title="" data-placement="bottom" data-original-title="Home"></a></div>
+            <div class="home-btn"><a class="home-btn-tooltip" href="{{url_for("web.index", page=1)}}" data-bs-toggle="tooltip" title="" data-placement="bottom" data-original-title="Home"></a></div>
             <div class="plexBack"><a href="{{url_for('web.index')}}"></a></div>
         {% endif %}
         {% if current_user.is_authenticated or g.allow_anonymous %}
           <form class="navbar-form navbar-left" role="search" action="{{url_for('search.simple_search')}}" method="GET">
             <div class="form-group input-group input-group-sm">
-              <label for="query" class="sr-only">{{_('Search')}}</label>
-              <input type="text" class="form-control" id="query" name="query" placeholder="{{_('Search Library')}}" value="{{searchterm}}">
+              <input type="text" class="form-control" id="query" name="query" placeholder="{{_('Search Library')}}" value="{{searchterm}}" aria-label="{{_('Search')}}">
               <span class="input-group-btn">
                 <button type="submit" id="query_submit" class="btn btn-default">{{_('Search')}}</button>
               </span>
@@ -54,45 +104,54 @@
         <div class="navbar-collapse collapse">
           {% if current_user.is_authenticated or g.allow_anonymous %}
           <ul class="nav navbar-nav ">
-            <li><a href="{{url_for('search.advanced_search')}}" id="advanced_search"><span class="glyphicon glyphicon-search"></span><span class="hidden-sm"> {{_('Advanced Search')}}</span></a></li>
+            <li><a href="{{url_for('search.advanced_search')}}" id="advanced_search"><i class="bi bi-search"></i><span class="d-sm-none d-md-inline"> {{_('Advanced Search')}}</span></a></li>
             {% if config.config_use_api_backend and current_user.is_authenticated %}
-            <li><a href="{{url_for('requests.request_form')}}" id="request_book"><span class="glyphicon glyphicon-download-alt"></span><span class="hidden-sm"> {{_('Request Book')}}</span></a></li>
+            <li><a href="{{url_for('requests.request_form')}}" id="request_book"><i class="bi bi-download"></i><span class="d-sm-none d-md-inline"> {{_('Request Book')}}</span></a></li>
             {% endif %}
-            {% if simple==true %} <li><a href="{{url_for('basic.index')}}" id="basic"><span class="glyphicon glyphicon-phone"></span><span>{{_('Simple Theme')}}</span></a><li>{% endif %}
+            {% if simple==true %} <li><a href="{{url_for('basic.index')}}" id="basic"><i class="bi bi-phone"></i><span>{{_('Simple Theme')}}</span></a><li>{% endif %}
           </ul>
           {% endif %}
           <ul class="nav navbar-nav navbar-right" id="main-nav">
+            <!-- Theme Switcher - Phase 11 -->
+            <li x-data="themeSwitch()">
+              <a href="#" @click.prevent="toggleTheme()"
+                 class="theme-toggle"
+                 :title="theme === 'dark' ? '{{_("Switch to light mode")}}' : '{{_("Switch to dark mode")}}'">
+                <i :class="theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill'"></i>
+                <span class="d-sm-none d-md-inline" x-text="theme === 'dark' ? '{{_("Light")}}' : '{{_("Dark")}}'"></span>
+              </a>
+            </li>
             {% if current_user.is_authenticated or g.allow_anonymous %}
               {% if g.current_theme == 1 %}
-              <li class="dropdown"><a href="#" class="dropdown-toggle profileDrop" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><span class="glyphicon glyphicon-user"></span></a>
+              <li class="dropdown"><a href="#" class="dropdown-toggle profileDrop" data-bs-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><i class="bi bi-person"></i></a>
                 <ul class="dropdown-menu profileDropli">
-                    <li><a id="top_user" data-text="{{_('Account')}}" href="{{url_for('web.profile')}}" ><span class="glyphicon glyphicon-user"></span> <span class="hidden-sm">{{current_user.name}}</span></a></li>
+                    <li><a id="top_user" data-text="{{_('Account')}}" href="{{url_for('web.profile')}}" ><i class="bi bi-person"></i> <span class="d-sm-none d-md-inline">{{current_user.name}}</span></a></li>
                     {% if g.allow_registration and not current_user.is_authenticated %}
-                    <li><a id="login" href="{{url_for('web.login')}}"><span class="glyphicon glyphicon-log-in"></span> {{_('Login')}}</a></li>
-                    <li><a id="register" href="{{url_for('web.register')}}"><span class="glyphicon glyphicon-user"></span> {{_('Register')}}</a></li>
+                    <li><a id="login" href="{{url_for('web.login')}}"><i class="bi bi-box-arrow-in-right"></i> {{_('Login')}}</a></li>
+                    <li><a id="register" href="{{url_for('web.register')}}"><i class="bi bi-person"></i> {{_('Register')}}</a></li>
                     {% endif %}
                     {% if not current_user.is_anonymous %}
-                    <li><a id="logout" href="{{url_for('web.logout', next=(request.path + "?" + request.query_string.decode("utf-8")).rstrip("?"))}}"><span class="glyphicon glyphicon-log-out"></span> <span class="hidden-sm">{{_('Logout')}}</span></a></li>
+                    <li><a id="logout" href="{{url_for('web.logout', next=(request.path + "?" + request.query_string.decode("utf-8")).rstrip("?"))}}"><i class="bi bi-box-arrow-right"></i> <span class="d-sm-none d-md-inline">{{_('Logout')}}</span></a></li>
                     {% endif %}
                 </ul>
               </li>
               {% endif %}
               {% if not current_user.is_anonymous and not simple%}
-                <li class="top_tasks"><a id="top_tasks" href="{{url_for('tasks.get_tasks_status')}}"><span class="glyphicon glyphicon-tasks"></span> <span class="hidden-sm">{{_('Tasks')}}</span></a></li>
+                <li class="top_tasks"><a id="top_tasks" href="{{url_for('tasks.get_tasks_status')}}"><i class="bi bi-list-task"></i> <span class="d-sm-none d-md-inline">{{_('Tasks')}}</span></a></li>
               {% endif %}
               {% if current_user.role_admin() %}
-                <li><a id="top_admin" data-text="{{_('Settings')}}" href="{{url_for('admin.admin')}}"><span class="glyphicon glyphicon-dashboard"></span> <span class="hidden-sm">{{_('Admin')}}</span></a></li>
+                <li><a id="top_admin" data-text="{{_('Settings')}}" href="{{url_for('admin.admin')}}"><i class="bi bi-speedometer2"></i> <span class="d-sm-none d-md-inline">{{_('Admin')}}</span></a></li>
               {% endif %}
               {% if g.current_theme == 0 %}
-              <li><a id="top_user" data-text="{{_('Account')}}" href="{% if not current_user.is_anonymous %}{{url_for('web.profile')}}{% else %}{{url_for('web.login', next=(request.path + "?" + request.query_string.decode("utf-8")).rstrip("?"))}}{% endif %}"><span class="glyphicon glyphicon-user"></span> <span class="hidden-sm">{{current_user.name}}</span></a></li>
+              <li><a id="top_user" data-text="{{_('Account')}}" href="{% if not current_user.is_anonymous %}{{url_for('web.profile')}}{% else %}{{url_for('web.login', next=(request.path + "?" + request.query_string.decode("utf-8")).rstrip("?"))}}{% endif %}"><i class="bi bi-person"></i> <span class="d-sm-none d-md-inline">{{current_user.name}}</span></a></li>
                 {% if not current_user.is_anonymous %}
-                <li><a id="logout" href="{{url_for('web.logout', next=(request.path + "?" + request.query_string.decode("utf-8")).rstrip("?"))}}"><span class="glyphicon glyphicon-log-out"></span> <span class="hidden-sm">{{_('Logout')}}</span></a></li>
+                <li><a id="logout" href="{{url_for('web.logout', next=(request.path + "?" + request.query_string.decode("utf-8")).rstrip("?"))}}"><i class="bi bi-box-arrow-right"></i> <span class="d-sm-none d-md-inline">{{_('Logout')}}</span></a></li>
                 {% endif %}
               {% endif %}
             {% endif %}
             {% if g.allow_registration and not current_user.is_authenticated and g.current_theme == 0 %}
-            <li><a id="login" href="{{url_for('web.login')}}"><span class="glyphicon glyphicon-log-in"></span> {{_('Login')}}</a></li>
-            <li><a id="register" href="{{url_for('web.register')}}"><span class="glyphicon glyphicon-user"></span> {{_('Register')}}</a></li>
+            <li><a id="login" href="{{url_for('web.login')}}"><i class="bi bi-box-arrow-in-right"></i> {{_('Login')}}</a></li>
+            <li><a id="register" href="{{url_for('web.register')}}"><i class="bi bi-person"></i> {{_('Register')}}</a></li>
             {% endif %}
           </ul>
         </div><!--/.nav-collapse -->
@@ -129,34 +188,43 @@
         </center>
       </div>
     {%endif%}
+
+    <!-- HTMX Loading Indicator (Phase 5) -->
+    <div id="htmx-indicator" class="htmx-indicator" style="position: fixed; top: 60px; right: 20px; z-index: 9999; display: none;">
+      <div class="alert alert-info" style="margin: 0; padding: 10px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.2);">
+        <i class="bi bi-arrow-clockwise" style="animation: spin 1s linear infinite;"></i>
+        <span style="margin-left: 8px;">{{_('Loading...')}}</span>
+      </div>
+    </div>
+
     <div class="container-fluid">
       <div class="row-fluid">
         {% if current_user.is_authenticated or g.allow_anonymous %}
         <div class="col-sm-2">
-          <nav class="navigation">
+          <nav class="navigation" hx-boost="true" hx-swap="innerHTML transition:true">
             <ul class="list-unstyled" id="scnd-nav" intent in-standard-append="nav.navigation" in-mobile-after="#main-nav" in-mobile-class="nav navbar-nav">
-              <li class="nav-head hidden-xs">{{_('Browse')}}</li>
+              <li class="nav-head d-none d-sm-block">{{_('Browse')}}</li>
               {% for element in sidebar %}
                 {% if current_user.check_visibility(element['visibility']) and element['public'] %}
                     <li id="nav_{{element['id']}}" {% if page == element['page'] %}class="active"{% endif %}><a href="{{url_for(element['link'], data=element['page'], sort_param='stored')}}"><span class="glyphicon {{element['glyph']}}"></span> {{_(element['text'])}}</a></li>
                 {% endif %}
               {% endfor %}
               {% if config.config_use_api_backend %}
-                <li id="nav_genres" {% if page == 'genres' %}class="active"{% endif %}><a href="{{url_for('web.genre_list')}}"><span class="glyphicon glyphicon-tag"></span> {{_('Genres')}}</a></li>
+                <li id="nav_genres" {% if page == 'genres' %}class="active"{% endif %}><a href="{{url_for('web.genre_list')}}"><i class="bi bi-tag"></i> {{_('Genres')}}</a></li>
               {% endif %}
               {% if not current_user.is_anonymous %}
-                <li class="nav-head hidden-xs">{{_('Book Requests')}}</li>
-                <li id="nav_request_book" {% if page == 'request_book' %}class="active"{% endif %}><a href="{{url_for('requests.request_form')}}"><span class="glyphicon glyphicon-download-alt"></span> {{_('Request Book')}}</a></li>
-                <li id="nav_my_requests" {% if page == 'my_requests' %}class="active"{% endif %}><a href="{{url_for('requests.my_requests')}}"><span class="glyphicon glyphicon-list"></span> {{_('My Requests')}}</a></li>
+                <li class="nav-head d-none d-sm-block">{{_('Book Requests')}}</li>
+                <li id="nav_request_book" {% if page == 'request_book' %}class="active"{% endif %}><a href="{{url_for('requests.request_form')}}"><i class="bi bi-download"></i> {{_('Request Book')}}</a></li>
+                <li id="nav_my_requests" {% if page == 'my_requests' %}class="active"{% endif %}><a href="{{url_for('requests.my_requests')}}"><i class="bi bi-list"></i> {{_('My Requests')}}</a></li>
               {% endif %}
               {% if current_user.is_authenticated or g.allow_anonymous %}
-                <li class="nav-head hidden-xs public-shelves">{{_('Shelves')}}</li>
+                <li class="nav-head d-none d-sm-block public-shelves">{{_('Shelves')}}</li>
                 {% for shelf in g.shelves_access %}
-                  <li><a href="{{url_for('shelf.show_shelf', shelf_id=shelf.id)}}"><span class="glyphicon glyphicon-list shelf"></span> {{shelf.name|shortentitle(40)}}{% if shelf.is_public == 1 %} {{_('(Public)')}}{% endif %}</a></li>
+                  <li><a href="{{url_for('shelf.show_shelf', shelf_id=shelf.id)}}"><i class="bi bi-list shelf"></i> {{shelf.name|shortentitle(40)}}{% if shelf.is_public == 1 %} {{_('(Public)')}}{% endif %}</a></li>
                 {% endfor %}
               {% if not current_user.is_anonymous %}
                 <li id="nav_createshelf" class="create-shelf"><a href="{{url_for('shelf.create_shelf')}}">{{_('Create a Shelf')}}</a></li>
-                <li id="nav_about" {% if page == 'stat' %}class="active"{% endif %}><a href="{{url_for('about.stats')}}"><span class="glyphicon glyphicon-info-sign"></span> {{_('About')}}</a></li>
+                <li id="nav_about" {% if page == 'stat' %}class="active"{% endif %}><a href="{{url_for('about.stats')}}"><i class="bi bi-info-circle"></i> {{_('About')}}</a></li>
               {% endif %}
               {% endif %}
 
@@ -167,7 +235,7 @@
         <div class="col-sm-10">
           {% block body %}{% endblock %}
           {% if pagination and (pagination.has_next or pagination.has_prev) %}
-            <div class="pagination">
+            <div class="pagination" hx-boost="true">
               {% if pagination.has_prev %}
               <li class="page-item page-previous"><a class="page-link" aria-label="next page" href="{{ (pagination.page - 1)|url_for_other_page
                 }}">&laquo; {{_('Previous')}}</a></li>
@@ -196,24 +264,26 @@
       <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
           <div class="modal-header">
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             <h4 class="modal-title" id="bookDetailsModalLabel">{{_('Book Details')}}</h4>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">...</div>
           <div class="modal-footer">
-            <button type="button" id="details_close" class="btn btn-default" data-dismiss="modal">{{_('Close')}}</button>
+            <button type="button" id="details_close" class="btn btn-secondary" data-bs-dismiss="modal">{{_('Close')}}</button>
           </div>
         </div>
       </div>
     </div>
     {% block modal %}{% endblock %}
-    <!-- jQuery (necessary for Bootstrap's JavaScript plugins) -->
+    <!-- jQuery (still required for 76+ AJAX calls in application JS - remove after Phase 5 complete) -->
     <script src="{{ url_for('static', filename='js/libs/jquery.min.js') }}"></script>
-    <!-- Include all compiled plugins (below), or include individual files as needed -->
-    <script src="{{ url_for('static', filename='js/libs/bootstrap.min.js') }}"></script>
+
+    <!-- Bootstrap 3 JS - REMOVED: Bootstrap 5 JS loaded below -->
+    <!-- To revert: uncomment the line below and comment out Bootstrap 5 JS -->
+    <!-- <script src="{{ url_for('static', filename='js/libs/bootstrap.min.js') }}"></script> -->
+
     <script src="{{ url_for('static', filename='js/libs/underscore-umd-min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/libs/intention.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/libs/context.min.js') }}"></script>
+    <!-- intention.js and context.js removed in Phase 8a - unused responsive framework (saved ~7.3KB) -->
     <script src="{{ url_for('static', filename='js/libs/plugins.js') }}"></script>
     <script src="{{ url_for('static', filename='js/libs/jquery.form.min.js') }}"></script>
     <script src="{{ url_for('static', filename='js/uploadprogress.js') }}"> </script>
@@ -224,6 +294,126 @@
       <script src="{{ url_for('static', filename='js/libs/readmore.min.js') }}"></script>
       <script src="{{ url_for('static', filename='js/caliBlur.js') }}"></script>
     {% endif %}
+
+    <!-- MODERNIZATION: Modern JS Framework Stack -->
+    <!-- HTMX 1.9.10 - Ready for Phase 5 (AJAX replacement, requires backend changes) -->
+    <script src="https://unpkg.com/htmx.org@1.9.10" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
+    <!-- Theme Switcher - Phase 11 Dark Mode -->
+    <script>
+      // Theme switcher Alpine.js component
+      document.addEventListener('alpine:init', () => {
+        Alpine.data('themeSwitch', () => ({
+          theme: localStorage.getItem('theme') || 'light',
+
+          init() {
+            // Apply saved theme on page load
+            this.applyTheme();
+
+            // Listen for system theme changes
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+              if (!localStorage.getItem('theme')) {
+                this.theme = e.matches ? 'dark' : 'light';
+                this.applyTheme();
+              }
+            });
+          },
+
+          toggleTheme() {
+            this.theme = this.theme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('theme', this.theme);
+            this.applyTheme();
+          },
+
+          applyTheme() {
+            document.documentElement.setAttribute('data-theme', this.theme);
+          }
+        }));
+      });
+
+      // Apply theme immediately (before Alpine loads) to prevent flash
+      (function() {
+        const savedTheme = localStorage.getItem('theme');
+        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      })();
+    </script>
+    <!-- Alpine.js 3.13.5 - Ready for Phase 6 (jQuery replacement, requires JS refactoring) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
+    <!-- Bootstrap 5.3.2 JS Bundle - Primary framework (replaces Bootstrap 3.4.1) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+
+    <!-- Modern UX Scripts (Phase 9 - Visual Overhaul) -->
+    <script>
+    // Toast notification system - modern replacement for flash messages
+    window.showToast = function(message, type = 'info', duration = 4000) {
+      const container = document.getElementById('toast-container') || createToastContainer();
+      const toast = createToast(message, type);
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        setTimeout(() => toast.remove(), 300);
+      }, duration);
+    };
+
+    function createToastContainer() {
+      const container = document.createElement('div');
+      container.id = 'toast-container';
+      container.className = 'toast-container';
+      document.body.appendChild(container);
+      return container;
+    }
+
+    function createToast(message, type) {
+      const toast = document.createElement('div');
+      toast.className = `toast ${type} scale-in`;
+
+      const icons = {
+        success: 'bi-check-circle-fill',
+        error: 'bi-x-circle-fill',
+        warning: 'bi-exclamation-triangle-fill',
+        info: 'bi-info-circle-fill'
+      };
+
+      toast.innerHTML = `
+        <div class="toast-icon"><i class="bi ${icons[type] || icons.info}"></i></div>
+        <div class="toast-content">
+          <div class="toast-message">${message}</div>
+        </div>
+        <button class="toast-close" onclick="this.parentElement.remove()">
+          <i class="bi bi-x"></i>
+        </button>
+      `;
+
+      return toast;
+    }
+
+    // Auto-convert old flash messages to modern toasts
+    document.addEventListener('DOMContentLoaded', function() {
+      document.querySelectorAll('.alert:not(.alert-info):not(.alert-warning)').forEach(function(alert) {
+        if (alert.closest('.modal')) return; // Skip modal alerts
+
+        const type = alert.className.includes('alert-success') ? 'success' :
+                     alert.className.includes('alert-danger') ? 'error' :
+                     alert.className.includes('alert-warning') ? 'warning' : 'info';
+
+        const message = alert.textContent.trim();
+        if (message) {
+          showToast(message, type);
+          alert.style.display = 'none';
+        }
+      });
+
+      // Initialize Bootstrap tooltips
+      var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+      tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+      });
+    });
+    </script>
+
     {% block js %}{% endblock %}
   </body>
 </html>

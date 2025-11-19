@@ -30,7 +30,7 @@
 <body>
 
   <div class="row" style="display: inline-block; width: 100%;">
-    <div class="col-sm-3 col-lg-3 col-xs-5">
+    <div class="col-sm-3 col-lg-3 col-5">
       
     </div>
     <div class="col-sm-6 col-lg-6 book-meta" style="margin-bottom: 2%;">
@@ -48,10 +48,10 @@
         <div class="rating">
         <p>
           {% for number in range((entry.ratings[0].rating/2)|int(2)) %}
-            <span class="glyphicon glyphicon-star good"></span>
+            <i class="bi bi-star-fill good"></i>
             {% if loop.last and loop.index < 5 %}
               {% for numer in range(5 - loop.index) %}
-                <span class="glyphicon glyphicon-star-empty"></span>
+                <i class="bi bi-star"></i>
               {% endfor %}
             {% endif %}
           {% endfor %}
@@ -66,7 +66,7 @@
       {% if entry.languages.__len__() > 0 %}
        <div class="languages">
        <p>
-      <span class="label label-default">{{_('Language')}}: {% for language in entry.languages %}{{language.language_name}}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+      <span class="badge bg-secondary">{{_('Language')}}: {% for language in entry.languages %}{{language.language_name}}{% if not loop.last %}, {% endif %}{% endfor %}</span>
       </p>
       </div>
       {% endif %}
@@ -74,7 +74,7 @@
       {% if entry.identifiers|length > 0 %}
       <div class="identifiers">
         <p>
-        <span class="glyphicon glyphicon-link"></span>
+        <i class="bi bi-link-45deg"></i>
         {% for identifier in entry.identifiers %}
           <a href="{{identifier}}" target="_blank" class="btn btn-xs btn-success" role="button">{{identifier.format_type()}}</a>
         {%endfor%}
@@ -86,7 +86,7 @@
 
       <div class="tags">
       <p>
-        <span class="glyphicon glyphicon-tags"></span>
+        <i class="bi bi-tags"></i>
 
         {% for tag in entry.tags %}
           <a href="{{ url_for('web.books_list', data='category', sort_param='stored', book_id=tag.id) }}" class="btn btn-xs btn-info" role="button">{{tag.name}}</a>
@@ -124,9 +124,9 @@
               {% else %}
                 {% if c.datatype == 'bool' %}
                   {% if column.value == true %}
-                    <span class="glyphicon glyphicon-ok"></span>
+                    <i class="bi bi-check-lg"></i>
                   {% else %}
-                    <span class="glyphicon glyphicon-remove"></span>
+                    <i class="bi bi-x-lg"></i>
                   {% endif %}
                 {% else %}
                 {% if c.datatype == 'float' %}
@@ -186,8 +186,8 @@
       {% if current_user.shelf.all() or g.shelves_access %}
       <div id="shelf-actions" class="btn-toolbar" role="toolbar">
         <div class="btn-group" role="group" aria-label="Add to shelves">
-          <button id="add-to-shelf" type="button" class="btn btn-primary btn-sm dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-            <span class="glyphicon glyphicon-list"></span> {{_('Add to shelf')}}
+          <button id="add-to-shelf" type="button" class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <i class="bi bi-list"></i> {{_('Add to shelf')}}
             <span class="caret"></span>
           </button>
           <ul id="add-to-shelves" class="dropdown-menu" aria-labelledby="add-to-shelf">
@@ -214,14 +214,14 @@
                    class="btn btn-sm btn-default" role="button" data-shelf-action="remove"
                 >
                   <span {% if not shelf.is_public or current_user.role_edit_shelfs() %}
-                        class="glyphicon glyphicon-remove"
+                        class="bi bi-x-lg"
                         {% endif %}></span> {{shelf.name}}{% if shelf.is_public == 1 %} {{_('(Public)')}}{% endif %}
                 </a>
               {% endif %}
             {%endfor%}
           {% endif %}
         </div>
-        <div id="shelf-action-errors" class="pull-left" role="alert"></div>
+        <div id="shelf-action-errors" class="float-start" role="alert"></div>
       </div>
       {% endif %}
 

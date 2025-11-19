@@ -1,0 +1,290 @@
+{% extends "layout.html" %}
+{% block body %}
+<div class="container-fluid">
+  <div class="row">
+    <div class="col-sm-12">
+      <h1 class="page-header">
+        <i class="bi bi-rocket-takeoff"></i> Modernization Test Page
+        <small class="text-muted">Phase 1 Demo</small>
+      </h1>
+
+      <div class="alert alert-info" role="alert">
+        <i class="bi bi-info-circle"></i>
+        <strong>Welcome!</strong> This page demonstrates Bootstrap 5, HTMX, and Alpine.js working together.
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- Bootstrap 5 Components Demo -->
+    <div class="col-lg-6 mb-4">
+      <div class="card">
+        <div class="card-header bg-primary text-white">
+          <i class="bi bi-bootstrap"></i> Bootstrap 5 Components
+        </div>
+        <div class="card-body">
+          <h5 class="card-title">Modern UI Components</h5>
+          <p class="card-text">Bootstrap 5 provides modern, accessible components with improved mobile support.</p>
+
+          <!-- Button Examples -->
+          <div class="mb-3">
+            <button type="button" class="btn btn-primary">
+              <i class="bi bi-star-fill"></i> Primary
+            </button>
+            <button type="button" class="btn btn-success">
+              <i class="bi bi-check-circle"></i> Success
+            </button>
+            <button type="button" class="btn btn-danger">
+              <i class="bi bi-x-circle"></i> Danger
+            </button>
+          </div>
+
+          <!-- Badge Examples -->
+          <div class="mb-3">
+            <span class="badge bg-primary">Primary</span>
+            <span class="badge bg-success">Success</span>
+            <span class="badge bg-danger">Danger</span>
+            <span class="badge bg-warning text-dark">Warning</span>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="progress mb-3">
+            <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar"
+                 style="width: 75%" aria-valuenow="75" aria-valuemin="0" aria-valuemax="100">75%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HTMX Demo -->
+    <div class="col-lg-6 mb-4">
+      <div class="card">
+        <div class="card-header bg-success text-white">
+          <i class="bi bi-lightning"></i> HTMX Demo
+        </div>
+        <div class="card-body">
+          <h5 class="card-title">Server Interactions Without Writing JS</h5>
+          <p class="card-text">HTMX allows you to access AJAX, CSS Transitions, WebSockets and Server Sent Events directly in HTML.</p>
+
+          <!-- Simple Counter Example (would connect to backend endpoint) -->
+          <div class="mb-3">
+            <button class="btn btn-outline-primary"
+                    hx-get="/test-modern/counter"
+                    hx-trigger="click"
+                    hx-target="#counter-result"
+                    hx-swap="innerHTML">
+              <i class="bi bi-plus-circle"></i> Increment Counter (HTMX)
+            </button>
+            <div id="counter-result" class="mt-2 alert alert-light">
+              <i class="bi bi-info-circle"></i> Click the button to test HTMX!
+            </div>
+          </div>
+
+          <div class="alert alert-warning" role="alert">
+            <i class="bi bi-exclamation-triangle"></i>
+            <small>Note: Counter endpoint not yet implemented. This demonstrates the syntax.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- Alpine.js Demo -->
+    <div class="col-lg-6 mb-4">
+      <div class="card">
+        <div class="card-header bg-info text-white">
+          <i class="bi bi-lightning-charge"></i> Alpine.js Demo
+        </div>
+        <div class="card-body">
+          <h5 class="card-title">Lightweight Client-Side Interactivity</h5>
+          <p class="card-text">Alpine.js offers declarative, reactive UI without the complexity of large frameworks.</p>
+
+          <!-- Counter Example with Alpine.js -->
+          <div x-data="{ count: 0 }" class="mb-3">
+            <button @click="count++" class="btn btn-outline-info">
+              <i class="bi bi-plus-lg"></i> Increment
+            </button>
+            <button @click="count--" class="btn btn-outline-danger">
+              <i class="bi bi-dash-lg"></i> Decrement
+            </button>
+            <button @click="count = 0" class="btn btn-outline-secondary">
+              <i class="bi bi-arrow-counterclockwise"></i> Reset
+            </button>
+            <div class="mt-2 alert alert-light">
+              <i class="bi bi-calculator"></i> Counter: <strong x-text="count"></strong>
+            </div>
+          </div>
+
+          <!-- Toggle Example -->
+          <div x-data="{ open: false }" class="mb-3">
+            <button @click="open = !open" class="btn btn-outline-info">
+              <i class="bi bi-eye" x-show="!open"></i>
+              <i class="bi bi-eye-slash" x-show="open"></i>
+              <span x-text="open ? 'Hide' : 'Show'"></span> Content
+            </button>
+            <div x-show="open" x-transition class="mt-2 alert alert-success">
+              <i class="bi bi-check-circle"></i>
+              <strong>Success!</strong> This content is toggled with Alpine.js
+            </div>
+          </div>
+
+          <!-- Dropdown Example (Phase 6) -->
+          <div x-data="{ isOpen: false }" @click.away="isOpen = false" class="mb-3">
+            <button @click="isOpen = !isOpen" class="btn btn-outline-primary">
+              <i class="bi bi-menu-button-wide"></i> Alpine Dropdown
+              <i class="bi bi-chevron-down" x-show="!isOpen"></i>
+              <i class="bi bi-chevron-up" x-show="isOpen"></i>
+            </button>
+            <div x-show="isOpen" x-transition class="card mt-2">
+              <div class="list-group list-group-flush">
+                <a href="#" class="list-group-item list-group-item-action">
+                  <i class="bi bi-star"></i> Action 1
+                </a>
+                <a href="#" class="list-group-item list-group-item-action">
+                  <i class="bi bi-heart"></i> Action 2
+                </a>
+                <a href="#" class="list-group-item list-group-item-action">
+                  <i class="bi bi-bookmark"></i> Action 3
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Validation Example (Phase 6) -->
+          <div x-data="{ email: '', isValid: false }" class="mb-3">
+            <label for="alpine-email" class="form-label">Email Validation</label>
+            <input
+              type="email"
+              id="alpine-email"
+              class="form-control"
+              x-model="email"
+              @input="isValid = $el.checkValidity()"
+              placeholder="Enter email">
+            <button
+              :disabled="!isValid"
+              class="btn btn-success mt-2"
+              :class="{ 'btn-secondary': !isValid, 'btn-success': isValid }">
+              <i class="bi bi-check-lg"></i> Submit
+              <span class="badge bg-light text-dark ms-2" x-show="isValid">Valid!</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Icon Comparison -->
+    <div class="col-lg-6 mb-4">
+      <div class="card">
+        <div class="card-header bg-warning text-dark">
+          <i class="bi bi-palette"></i> Bootstrap Icons vs Glyphicons
+        </div>
+        <div class="card-body">
+          <h5 class="card-title">Icon Migration Reference</h5>
+          <p class="card-text">Bootstrap Icons are the modern replacement for deprecated Glyphicons.</p>
+
+          <table class="table table-sm">
+            <thead>
+              <tr>
+                <th>Glyphicon (Old)</th>
+                <th>Bootstrap Icon (New)</th>
+                <th>Usage</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="glyphicon glyphicon-search"></span> search</td>
+                <td><i class="bi bi-search"></i> search</td>
+                <td><code>&lt;i class="bi bi-search"&gt;&lt;/i&gt;</code></td>
+              </tr>
+              <tr>
+                <td><span class="glyphicon glyphicon-user"></span> user</td>
+                <td><i class="bi bi-person"></i> person</td>
+                <td><code>&lt;i class="bi bi-person"&gt;&lt;/i&gt;</code></td>
+              </tr>
+              <tr>
+                <td><span class="glyphicon glyphicon-download-alt"></span> download-alt</td>
+                <td><i class="bi bi-download"></i> download</td>
+                <td><code>&lt;i class="bi bi-download"&gt;&lt;/i&gt;</code></td>
+              </tr>
+              <tr>
+                <td><span class="glyphicon glyphicon-book"></span> book</td>
+                <td><i class="bi bi-book"></i> book</td>
+                <td><code>&lt;i class="bi bi-book"&gt;&lt;/i&gt;</code></td>
+              </tr>
+              <tr>
+                <td><span class="glyphicon glyphicon-star"></span> star</td>
+                <td><i class="bi bi-star"></i> star</td>
+                <td><code>&lt;i class="bi bi-star"&gt;&lt;/i&gt;</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Technical Details -->
+  <div class="row">
+    <div class="col-12">
+      <div class="card border-secondary">
+        <div class="card-header bg-dark text-white">
+          <i class="bi bi-gear"></i> Technical Details
+        </div>
+        <div class="card-body">
+          <div class="row">
+            <div class="col-md-4">
+              <h6><i class="bi bi-bootstrap"></i> Bootstrap 5.3.2</h6>
+              <ul class="small">
+                <li>Modern responsive grid</li>
+                <li>Improved accessibility (ARIA)</li>
+                <li>Built-in dark mode support</li>
+                <li>No jQuery dependency</li>
+                <li>Smaller bundle size</li>
+              </ul>
+            </div>
+            <div class="col-md-4">
+              <h6><i class="bi bi-lightning"></i> HTMX 1.9.10</h6>
+              <ul class="small">
+                <li>AJAX without writing JS</li>
+                <li>~14KB gzipped</li>
+                <li>Progressive enhancement</li>
+                <li>Server-side rendering friendly</li>
+                <li>Perfect for Flask/Jinja2</li>
+              </ul>
+            </div>
+            <div class="col-md-4">
+              <h6><i class="bi bi-lightning-charge"></i> Alpine.js 3.13.5</h6>
+              <ul class="small">
+                <li>Lightweight interactivity</li>
+                <li>~15KB gzipped</li>
+                <li>Declarative syntax</li>
+                <li>No build step needed</li>
+                <li>Perfect for dropdowns, toggles</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Migration Progress -->
+  <div class="row mt-4">
+    <div class="col-12">
+      <div class="alert alert-success" role="alert">
+        <h5 class="alert-heading"><i class="bi bi-check-circle"></i> Phase 1 Complete!</h5>
+        <p>All modern libraries are loaded and working together:</p>
+        <ul class="mb-0">
+          <li><strong>Bootstrap 5:</strong> Loaded alongside Bootstrap 3 (no conflicts)</li>
+          <li><strong>HTMX:</strong> Ready for server interactions</li>
+          <li><strong>Alpine.js:</strong> Ready for client-side interactivity</li>
+          <li><strong>Bootstrap Icons:</strong> Modern icon system available</li>
+        </ul>
+        <hr>
+        <p class="mb-0"><strong>Next Steps:</strong> Begin migrating templates page-by-page, starting with low-traffic pages.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

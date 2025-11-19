@@ -25,7 +25,7 @@ import sys
 import os
 import mimetypes
 
-from flask import Flask
+from flask import Flask, request
 from .MyLoginManager import MyLoginManager
 from flask_principal import Principal
 
@@ -49,6 +49,11 @@ try:
     wtf_present = True
 except ImportError:
     wtf_present = False
+try:
+    from flask_compress import Compress
+    compress_present = True
+except ImportError:
+    compress_present = False
 
 
 mimetypes.init()
@@ -118,6 +123,9 @@ else:
 def create_app():
     if csrf:
         csrf.init_app(app)
+
+    if compress_present:
+        Compress(app)
 
     cli_param.init()
 
@@ -249,6 +257,21 @@ def create_app():
     from .schedule import register_scheduled_tasks, register_startup_tasks
     register_scheduled_tasks(config.schedule_reconnect)
     register_startup_tasks()
+
+    # Add caching headers for static resources
+    @app.after_request
+    def add_cache_headers(response):
+        """Add Cache-Control headers for static resources to enable browser caching"""
+        if request.path.startswith('/static/'):
+            # Static assets: cache for 1 year (immutable with cache busting via timestamps)
+            response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        elif request.path.startswith('/cover/') or request.path.startswith('/read/'):
+            # Book covers and reader: cache for 1 week
+            response.headers['Cache-Control'] = 'public, max-age=604800'
+        elif response.content_type and 'text/html' in response.content_type:
+            # HTML pages: no caching (always validate)
+            response.headers['Cache-Control'] = 'no-cache, must-revalidate'
+        return response
 
     return app
 
