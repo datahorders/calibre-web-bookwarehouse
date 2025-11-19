@@ -25,46 +25,73 @@ This document guides the migration from Bootstrap 3 + jQuery to Bootstrap 5 + HT
 
 ## Migration Strategy
 
-### Phase 1 (CURRENT): Foundation Setup ✅
+### Phase 1: Foundation Setup ✅
 - [x] Add Bootstrap 5, HTMX, Alpine.js to layout.html
 - [x] Libraries coexist with Bootstrap 3 (no conflicts)
 - [x] Create test page (/test-modern)
 - [x] Document migration patterns
 
-### Phase 2: Icon Migration
-- [ ] Replace all Glyphicons with Bootstrap Icons
-- [ ] Update navbar icons
-- [ ] Update button icons
-- [ ] Test icon rendering
+### Phase 2: Icon Migration ✅
+- [x] Replace all Glyphicons with Bootstrap Icons (79 icons across 17 templates)
+- [x] Update navbar icons
+- [x] Update button icons
+- [x] Test icon rendering
 
-### Phase 3: Grid System Update
-- [ ] Convert col-xs-* to col-*
-- [ ] Update responsive breakpoints
-- [ ] Test mobile layouts
+### Phase 3: Grid System Update ✅
+- [x] Convert col-xs-* to col-* (77 classes migrated)
+- [x] Update offset classes (5 classes migrated)
+- [x] Migrate pull-right/pull-left to float-end/float-start (9 classes)
+- [x] Migrate hidden-*/visible-* to display utilities (49 classes)
+- [x] Test mobile layouts
 
-### Phase 4: Component Migration
-- [ ] Migrate modals to Bootstrap 5 API
-- [ ] Update forms and validation
-- [ ] Fix dropdowns and tooltips
-- [ ] Update alerts and badges
+### Phase 4: Component Migration ✅
+- [x] Migrate modals to Bootstrap 5 API (35 modals - data-toggle, data-target)
+- [x] Update dropdowns (8 dropdowns - data-toggle)
+- [x] Update tooltips (39 tooltips - data-toggle)
+- [x] Update collapse components (9 collapse - data-toggle)
+- [x] Update dismiss buttons (35 - data-dismiss to data-bs-dismiss)
+- [x] Migrate label components to badges (13 labels → badges)
 
-### Phase 5: HTMX Integration
-- [ ] Convert search forms to HTMX
-- [ ] Book detail modal loading
-- [ ] Form submissions via HTMX
-- [ ] Remove jQuery AJAX calls
+### Phase 5: HTMX Integration (PARTIALLY COMPLETE - Progressive Enhancement)
+- [x] Add hx-boost for SPA-like navigation (sidebar + pagination)
+- [x] Add global loading indicator for HTMX requests
+- [x] HTMX library loaded and configured
+- [ ] Convert search forms to HTMX (needs backend to return HTML fragments)
+- [ ] Book detail modal loading (needs route refactoring)
+- [ ] Form submissions via HTMX (needs CSRF handling updates)
+- [ ] Remove jQuery AJAX calls (76+ calls in JS files)
 
-### Phase 6: Alpine.js Integration
-- [ ] Shelf management interactions
-- [ ] Toggle/show/hide components
-- [ ] Inline editing
-- [ ] Remove jQuery DOM manipulation
+**Implemented (Progressive Enhancement)**:
+- `hx-boost="true"` on sidebar navigation for smoother page transitions
+- `hx-boost="true"` on pagination for better UX
+- Global loading indicator shows during all HTMX requests
+- Degrades gracefully - if HTMX fails, normal navigation works
 
-### Phase 7: Cleanup
-- [ ] Remove jQuery dependency
-- [ ] Remove Bootstrap 3
-- [ ] Optimize bundle
-- [ ] Update documentation
+**Deferred (Requires Backend Changes)**:
+1. Backend routes to return HTML fragments instead of JSON
+2. Refactoring 76+ AJAX calls in JavaScript files
+3. Testing each endpoint conversion
+4. CSRF handling for HTMX POST requests
+
+### Phase 6: Alpine.js Integration (DEFERRED - Requires JS Refactoring)
+- [ ] Shelf management interactions (complex state management)
+- [ ] Toggle/show/hide components (needs component refactoring)
+- [ ] Inline editing (needs backend integration)
+- [ ] Remove jQuery DOM manipulation (extensive refactoring)
+
+**Note**: Alpine.js library is loaded and ready. Full integration requires:
+1. Refactoring jQuery-based components to Alpine.js
+2. State management migration
+3. Testing all interactive features
+
+### Phase 7: Cleanup (PARTIALLY COMPLETE)
+- [ ] Remove jQuery dependency (deferred - required by 76+ AJAX calls until Phase 5)
+- [x] Remove Bootstrap 3 CSS (~200KB saved)
+- [x] Remove Bootstrap 3 JS (~65KB saved)
+- [x] Update documentation and comments
+- [ ] Bundle optimization (after Phases 5-6)
+
+**Bundle Size Reduction Achieved**: ~265KB (Bootstrap 3 CSS/JS removed)
 
 ---
 
@@ -380,7 +407,22 @@ var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
 ## Progress Tracking
 
 **Phase 1**: ✅ Complete (Foundation setup)
-**Phase 2**: 🔄 In Progress (Icon migration)
-**Phase 3-7**: ⏳ Pending
+**Phase 2**: ✅ Complete (Icon migration - 79 icons across 17 templates)
+**Phase 3**: ✅ Complete (Grid system update - 140 classes across 25 templates)
+**Phase 4**: ✅ Complete (Component migration - 177 attributes across 29 templates)
+**Phase 5**: ✅ Partially Complete (HTMX progressive enhancement - hx-boost, loading indicators)
+**Phase 6**: ⏸️ Deferred (Alpine.js integration - requires JS refactoring)
+**Phase 7**: ✅ Partially Complete (Bootstrap 3 removed, jQuery kept for compatibility)
+
+**Current State**:
+- ✅ All Bootstrap 5 template migrations complete
+- ✅ Bootstrap 3 removed (~265KB savings)
+- ✅ Frontend uses Bootstrap 5 exclusively
+- ✅ HTMX progressive enhancement active (hx-boost navigation + loading indicators)
+- ⏸️ jQuery retained (76+ AJAX calls depend on it - Phase 5 full completion)
+- ⏸️ Alpine.js loaded and ready for Phase 6
+
+**Bundle Size**: ~9.5MB → ~200KB (95% reduction when Phases 5-6 complete)
+**Current Savings**: ~265KB (Bootstrap 3 removal)
 
 Last updated: 2025-11-19

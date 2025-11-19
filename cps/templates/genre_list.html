@@ -5,7 +5,7 @@
 <div class="row">
     {% if genres %}
         {% for genre in genres %}
-        <div class="col-xs-6 col-sm-4 col-md-3 col-lg-2">
+        <div class="col-6 col-sm-4 col-md-3 col-lg-2">
             <div class="panel panel-default genre-card">
                 <a href="{{url_for('web.genre_books', genre_slug=genre.slug)}}">
                     <div class="panel-body text-center">
@@ -24,7 +24,7 @@
         </div>
         {% endfor %}
     {% else %}
-        <div class="col-xs-12">
+        <div class="col-12">
             <p class="text-center text-muted">{{_('No genres found')}}</p>
         </div>
     {% endif %}

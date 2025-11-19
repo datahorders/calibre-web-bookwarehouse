@@ -6,7 +6,7 @@
   <div class="btn-toolbar" role="toolbar">
     <div class="btn-group" role="group">
       <a href="{{ url_for('requests.request_form') }}" class="btn btn-primary">
-        <span class="glyphicon glyphicon-plus"></span> {{_('Request New Book')}}
+        <i class="bi bi-plus-lg"></i> {{_('Request New Book')}}
       </a>
     </div>
   </div>
@@ -37,40 +37,40 @@
           </td>
           <td>{{ req.authors or _('Unknown') }}</td>
           <td>
-            <span class="label label-default">{{ req.preferred_format|upper }}</span>
+            <span class="badge bg-secondary">{{ req.preferred_format|upper }}</span>
           </td>
           <td>
             {% if req.status == 'pending' %}
-            <span class="label label-warning">
-              <span class="glyphicon glyphicon-time"></span> {{_('Pending')}}
+            <span class="badge bg-warning">
+              <i class="bi bi-clock"></i> {{_('Pending')}}
             </span>
             {% elif req.status == 'downloading' %}
-            <span class="label label-info">
-              <span class="glyphicon glyphicon-download-alt"></span> {{_('Downloading')}}
+            <span class="badge bg-info">
+              <i class="bi bi-download"></i> {{_('Downloading')}}
             </span>
             {% elif req.status == 'completed' %}
-            <span class="label label-success">
-              <span class="glyphicon glyphicon-ok"></span> {{_('Completed')}}
+            <span class="badge bg-success">
+              <i class="bi bi-check-lg"></i> {{_('Completed')}}
             </span>
             {% elif req.status == 'failed' %}
-            <span class="label label-danger">
-              <span class="glyphicon glyphicon-remove"></span> {{_('Failed')}}
+            <span class="badge bg-danger">
+              <i class="bi bi-x-lg"></i> {{_('Failed')}}
             </span>
             {% else %}
-            <span class="label label-default">{{ req.status }}</span>
+            <span class="badge bg-secondary">{{ req.status }}</span>
             {% endif %}
           </td>
           <td>
             {{ req.created_at.strftime('%Y-%m-%d %H:%M') if req.created_at else _('Unknown') }}
           </td>
           <td>
-            <button class="btn btn-xs btn-info" data-toggle="modal" data-target="#detailsModal{{ req.id }}">
-              <span class="glyphicon glyphicon-info-sign"></span> {{_('View')}}
+            <button class="btn btn-xs btn-info" data-bs-toggle="modal" data-bs-target="#detailsModal{{ req.id }}">
+              <i class="bi bi-info-circle"></i> {{_('View')}}
             </button>
 
             {% if req.book_id %}
             <a href="{{ url_for('web.show_book', book_id=req.book_id) }}" class="btn btn-xs btn-success">
-              <span class="glyphicon glyphicon-book"></span> {{_('Open Book')}}
+              <i class="bi bi-book"></i> {{_('Open Book')}}
             </a>
             {% endif %}
           </td>
@@ -81,7 +81,7 @@
           <div class="modal-dialog" role="document">
             <div class="modal-content">
               <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
                   <span aria-hidden="true">&times;</span>
                 </button>
                 <h4 class="modal-title">{{ req.title }}</h4>
@@ -112,15 +112,15 @@
                   <dt>{{_('Status')}}:</dt>
                   <dd>
                     {% if req.status == 'pending' %}
-                    <span class="label label-warning">{{_('Pending')}}</span>
+                    <span class="badge bg-warning">{{_('Pending')}}</span>
                     {% elif req.status == 'downloading' %}
-                    <span class="label label-info">{{_('Downloading')}}</span>
+                    <span class="badge bg-info">{{_('Downloading')}}</span>
                     {% elif req.status == 'completed' %}
-                    <span class="label label-success">{{_('Completed')}}</span>
+                    <span class="badge bg-success">{{_('Completed')}}</span>
                     {% elif req.status == 'failed' %}
-                    <span class="label label-danger">{{_('Failed')}}</span>
+                    <span class="badge bg-danger">{{_('Failed')}}</span>
                     {% else %}
-                    <span class="label label-default">{{ req.status }}</span>
+                    <span class="badge bg-secondary">{{ req.status }}</span>
                     {% endif %}
                   </dd>
 
@@ -167,10 +167,10 @@
               <div class="modal-footer">
                 {% if req.book_id %}
                 <a href="{{ url_for('web.show_book', book_id=req.book_id) }}" class="btn btn-success">
-                  <span class="glyphicon glyphicon-book"></span> {{_('Open Book')}}
+                  <i class="bi bi-book"></i> {{_('Open Book')}}
                 </a>
                 {% endif %}
-                <button type="button" class="btn btn-default" data-dismiss="modal">{{_('Close')}}</button>
+                <button type="button" class="btn btn-default" data-bs-dismiss="modal">{{_('Close')}}</button>
               </div>
             </div>
           </div>
