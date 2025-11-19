@@ -2322,6 +2322,7 @@ def show_book(book_id):
                                      is_xhr=request.headers.get('X-Requested-With') == 'XMLHttpRequest',
                                      title=entry.title,
                                      books_shelfs=book_in_shelves,
+                                     config=config,
                                      page="book")
     else:
         log.debug("Selected book is unavailable. File does not exist or is not accessible")
