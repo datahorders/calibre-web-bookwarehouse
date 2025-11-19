@@ -113,7 +113,7 @@
           {% endif %}
           <ul class="nav navbar-nav navbar-right" id="main-nav">
             <!-- Theme Switcher - Phase 11 -->
-            <li x-data="themeSwitch()" x-cloak>
+            <li x-data="themeSwitch()">
               <a href="#" @click.prevent="toggleTheme()"
                  class="theme-toggle"
                  :title="theme === 'dark' ? '{{_("Switch to light mode")}}' : '{{_("Switch to dark mode")}}'">
