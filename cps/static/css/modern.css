@@ -57,6 +57,16 @@
    1.5. BOOTSTRAP 3 GRID COMPATIBILITY FIXES
    ==================================== */
 
+/* NUCLEAR OPTION: Completely override caliBlur's layout system */
+/* Disable ALL caliBlur positioning on key layout elements */
+.container-fluid,
+.container-fluid *,
+.row-fluid,
+.row-fluid *,
+[class*="col-"] {
+  position: static !important;
+}
+
 /* Ensure Bootstrap 3 grid still works with Bootstrap 5 loaded */
 .row-fluid {
   display: flex !important;
