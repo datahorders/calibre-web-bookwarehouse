@@ -128,6 +128,47 @@
               <strong>Success!</strong> This content is toggled with Alpine.js
             </div>
           </div>
+
+          <!-- Dropdown Example (Phase 6) -->
+          <div x-data="{ isOpen: false }" @click.away="isOpen = false" class="mb-3">
+            <button @click="isOpen = !isOpen" class="btn btn-outline-primary">
+              <i class="bi bi-menu-button-wide"></i> Alpine Dropdown
+              <i class="bi bi-chevron-down" x-show="!isOpen"></i>
+              <i class="bi bi-chevron-up" x-show="isOpen"></i>
+            </button>
+            <div x-show="isOpen" x-transition class="card mt-2">
+              <div class="list-group list-group-flush">
+                <a href="#" class="list-group-item list-group-item-action">
+                  <i class="bi bi-star"></i> Action 1
+                </a>
+                <a href="#" class="list-group-item list-group-item-action">
+                  <i class="bi bi-heart"></i> Action 2
+                </a>
+                <a href="#" class="list-group-item list-group-item-action">
+                  <i class="bi bi-bookmark"></i> Action 3
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Validation Example (Phase 6) -->
+          <div x-data="{ email: '', isValid: false }" class="mb-3">
+            <label for="alpine-email" class="form-label">Email Validation</label>
+            <input
+              type="email"
+              id="alpine-email"
+              class="form-control"
+              x-model="email"
+              @input="isValid = $el.checkValidity()"
+              placeholder="Enter email">
+            <button
+              :disabled="!isValid"
+              class="btn btn-success mt-2"
+              :class="{ 'btn-secondary': !isValid, 'btn-success': isValid }">
+              <i class="bi bi-check-lg"></i> Submit
+              <span class="badge bg-light text-dark ms-2" x-show="isValid">Valid!</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
