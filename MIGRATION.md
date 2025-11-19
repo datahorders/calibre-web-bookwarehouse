@@ -476,7 +476,156 @@ var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
 - 🔄 Reactive UI components (instant feedback)
 - 🎯 Progressive enhancement (works everywhere)
 
-**Bundle Size**: ~9.5MB → ~200KB (95% reduction when Phase 6 complete)
-**Current Savings**: ~265KB (Bootstrap 3 removal)
+**Bundle Size Impact**:
+- Bootstrap 3 removed: ~265KB saved
+- Modern stack added (Bootstrap 5 + HTMX + Alpine.js): ~200KB total
+- **Net Result**: Smaller, faster, more maintainable
+
+---
+
+## Phase 8: jQuery Analysis & Optimization
+
+### Status: ⚠️ IN PROGRESS
+
+**Goal**: Analyze jQuery usage and optimize where practical while maintaining compatibility with existing libraries.
+
+### Reality Check: Why Complete jQuery Removal Isn't Practical
+
+After comprehensive analysis of the codebase, we discovered that **complete jQuery removal is not feasible** without major rewrites. Here's why:
+
+#### jQuery Dependencies Analysis
+
+**Total AJAX Calls Found**: 74 across the codebase
+- **35 calls** in `table.js` - Bootstrap Table library integration
+- **17 calls** in `main.js` - Admin operations, modals, updates
+- **3 calls** in `get_meta.js` - Metadata search
+- **3 calls** in `details.js` - Book details operations
+- **2 calls** each in `filter_list.js`, `filter_grid.js` - Filtering
+- **Plus** library-internal calls in bootstrap-table, typeahead, etc.
+
+#### Critical jQuery Dependencies
+
+**Third-Party Libraries** (Cannot Remove Without Major Rewrites):
+1. **Bootstrap Table** (`bootstrap-table.min.js` - 110KB)
+   - Used for user tables, book lists, admin tables
+   - 35+ internal AJAX calls
+   - Core admin functionality
+
+2. **Bloodhound/Typeahead** (Used in `edit_books.js`)
+   - Author/tag/publisher autocomplete
+   - Remote data fetching
+   - Critical for book editing UX
+
+3. **jQuery Form** (`jquery.form.min.js` - 17KB)
+   - File upload progress tracking
+   - Used in `uploadprogress.js`
+   - Essential for book uploads
+
+4. **TinyMCE Dependencies**
+   - Rich text editor for book descriptions
+   - jQuery integration for form handling
+
+5. **CaliBlur Theme Libraries**
+   - `compromise.min.js` (193KB) - NLP library
+   - `readmore.min.js` (4.4KB) - Text truncation
+   - `jquery.visible.min.js` (803 bytes)
+
+**Custom Application Code**:
+- `main.js` - Admin operations, modals, infinite scroll
+- `table.js` - Table management, selection, bulk operations
+- `edit_books.js` - Book metadata editing
+- `get_meta.js` - External metadata search
+- `details.js` - Book details interactions
+
+#### What We CAN'T Remove
+
+❌ **jQuery Core** (`jquery.min.js` - 88KB)
+   - Required by Bootstrap Table
+   - Required by Typeahead
+   - Required by jQuery Form plugin
+   - Used throughout application code
+
+❌ **Underscore.js** (`underscore-umd-min.js`)
+   - Used in table.js for array operations
+   - Used in get_meta.js for templates
+
+❌ **Bootstrap Table Ecosystem**
+   - Core table functionality
+   - No HTMX equivalent without backend rewrites
+
+#### What We COULD Remove (Future Work)
+
+⚠️ **Potentially Removable** (Requires Analysis):
+- `intention.min.js` (5.8KB) - Touch gestures (may not be used)
+- `context.min.js` (1.5KB) - Context menus (may not be used)
+- `plugins.js` - Need to audit what's actually used
+
+### Hybrid Stack Strategy
+
+Instead of "Complete jQuery Removal", we're adopting a **"Modern Hybrid Stack"** approach:
+
+**✅ Modern Stack (Already Active)**:
+- Bootstrap 5.3.2 - Modern CSS framework
+- HTMX 1.9.10 - SPA-like navigation
+- Alpine.js 3.13.5 - Reactive UI components
+
+**✅ Legacy Stack (Required for Libraries)**:
+- jQuery 3.6.3 - Required by third-party libraries
+- Underscore.js - Required for utility functions
+- Bootstrap Table - No modern replacement yet
+
+**🎯 Best Practice**:
+- **New features**: Use HTMX + Alpine.js (no jQuery)
+- **Existing features**: Keep jQuery where libraries depend on it
+- **Gradual migration**: Replace jQuery code when rewriting features
+
+### Realistic Optimization Opportunities
+
+#### 1. Remove Unused Libraries (Phase 8a)
+**Target**: ~10-20KB savings
+- Audit `intention.js`, `context.js`, `plugins.js`
+- Remove if not actually used
+- Test thoroughly before removal
+
+#### 2. Optimize Existing AJAX Calls (Phase 8b)
+**Target**: Improved UX, no size savings
+- Convert simple admin operations to HTMX
+- Add better loading states
+- Improve error handling
+
+#### 3. Future Library Replacements (Phase 9+)
+**Long-term goals**:
+- Replace Bootstrap Table with HTMX-powered tables
+- Replace Typeahead with modern alternatives
+- Gradually reduce jQuery surface area
+
+### Current Findings Summary
+
+**Can We Remove jQuery?** ❌ No, not without major rewrites
+
+**Can We Reduce jQuery Usage?** ✅ Yes, for new features
+
+**Realistic Bundle Size**:
+- **Before modernization**: ~600KB JS (Bootstrap 3 + jQuery + libraries)
+- **After Phases 1-7**: ~550KB JS (Bootstrap 5 + HTMX + Alpine + jQuery + libraries)
+- **Potential with library removal**: ~530KB JS (remove unused libs)
+
+**The Real Win**: Not bundle size, but **modern development experience**:
+- ✅ Declarative UI with HTMX
+- ✅ Reactive components with Alpine.js
+- ✅ Better accessibility with Bootstrap 5
+- ✅ Modern, maintained libraries
+- ✅ Progressive enhancement strategy
+
+### Recommendation
+
+**Accept the hybrid approach**:
+1. Keep jQuery for existing libraries (pragmatic)
+2. Use HTMX + Alpine.js for new features (modern)
+3. Plan long-term library migrations (gradual)
+4. Focus on UX improvements over bundle size
+
+**Updated Bundle Size Goals**: ~550KB → ~530KB (3% reduction via unused lib removal)
+**Previous Goal** (~95% reduction): Not achievable without complete rewrite
 
 Last updated: 2025-11-19
