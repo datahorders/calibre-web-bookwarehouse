@@ -81,16 +81,13 @@ DETAIL_RANDOM           = 1 <<  0
 SIDEBAR_LANGUAGE        = 1 <<  1
 SIDEBAR_SERIES          = 1 <<  2
 SIDEBAR_CATEGORY        = 1 <<  3
-SIDEBAR_HOT             = 1 <<  4
 SIDEBAR_RANDOM          = 1 <<  5
 SIDEBAR_AUTHOR          = 1 <<  6
-SIDEBAR_BEST_RATED      = 1 <<  7
 SIDEBAR_READ_AND_UNREAD = 1 <<  8
 SIDEBAR_RECENT          = 1 <<  9
 SIDEBAR_SORTED          = 1 << 10
 MATURE_CONTENT          = 1 << 11
 SIDEBAR_PUBLISHER       = 1 << 12
-SIDEBAR_RATING          = 1 << 13
 SIDEBAR_FORMAT          = 1 << 14
 SIDEBAR_ARCHIVED        = 1 << 15
 SIDEBAR_DOWNLOAD        = 1 << 16
@@ -103,12 +100,10 @@ sidebar_settings = {
                 "sidebar_category": SIDEBAR_CATEGORY,
                 "sidebar_random": SIDEBAR_RANDOM,
                 "sidebar_author": SIDEBAR_AUTHOR,
-                "sidebar_best_rated": SIDEBAR_BEST_RATED,
                 "sidebar_read_and_unread": SIDEBAR_READ_AND_UNREAD,
                 "sidebar_recent": SIDEBAR_RECENT,
                 "sidebar_sorted": SIDEBAR_SORTED,
                 "sidebar_publisher": SIDEBAR_PUBLISHER,
-                "sidebar_rating": SIDEBAR_RATING,
                 "sidebar_format": SIDEBAR_FORMAT,
                 "sidebar_archived": SIDEBAR_ARCHIVED,
                 "sidebar_download": SIDEBAR_DOWNLOAD,

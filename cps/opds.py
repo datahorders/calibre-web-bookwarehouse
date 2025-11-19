@@ -117,45 +117,6 @@ def feed_discover():
     return render_xml_template('feed.xml', entries=entries, pagination=pagination, cc=cc)
 
 
-@opds.route("/opds/rated")
-@requires_basic_auth_if_no_ano
-def feed_best_rated():
-    if not auth.current_user().check_visibility(constants.SIDEBAR_BEST_RATED):
-        abort(404)
-    off = request.args.get("offset") or 0
-    entries, __, pagination = calibre_db.fill_indexpage((int(off) / (int(config.config_books_per_page)) + 1), 0,
-                                                        db.Books, db.Books.ratings.any(db.Ratings.rating > 9),
-                                                        [db.Books.timestamp.desc()],
-                                                        True, config.config_read_column)
-    cc = calibre_db.get_cc_columns(config, filter_config_custom_read=True)
-    return render_xml_template('feed.xml', entries=entries, pagination=pagination, cc=cc)
-
-
-@opds.route("/opds/hot")
-@requires_basic_auth_if_no_ano
-def feed_hot():
-    if not auth.current_user().check_visibility(constants.SIDEBAR_HOT):
-        abort(404)
-    off = request.args.get("offset") or 0
-    all_books = ub.session.query(ub.Downloads, func.count(ub.Downloads.book_id)).order_by(
-        func.count(ub.Downloads.book_id).desc()).group_by(ub.Downloads.book_id)
-    hot_books = all_books.offset(off).limit(config.config_books_per_page)
-    entries = list()
-    for book in hot_books:
-        query = calibre_db.generate_linked_query(config.config_read_column, db.Books)
-        download_book = query.filter(calibre_db.common_filters()).filter(
-            book.Downloads.book_id == db.Books.id).first()
-        if download_book:
-            entries.append(download_book)
-        else:
-            ub.delete_download(book.Downloads.book_id)
-    num_books = entries.__len__()
-    pagination = Pagination((int(off) / (int(config.config_books_per_page)) + 1),
-                            config.config_books_per_page, num_books)
-    cc = calibre_db.get_cc_columns(config, filter_config_custom_read=True)
-    return render_xml_template('feed.xml', entries=entries, pagination=pagination, cc=cc)
-
-
 @opds.route("/opds/author")
 @requires_basic_auth_if_no_ano
 def feed_authorindex():
@@ -285,35 +246,6 @@ def feed_series(book_id):
                                                         True, config.config_read_column)
     cc = calibre_db.get_cc_columns(config, filter_config_custom_read=True)
     return render_xml_template('feed.xml', entries=entries, pagination=pagination, cc=cc)
-
-
-@opds.route("/opds/ratings")
-@requires_basic_auth_if_no_ano
-def feed_ratingindex():
-    if not auth.current_user().check_visibility(constants.SIDEBAR_RATING):
-        abort(404)
-    off = request.args.get("offset") or 0
-    entries = calibre_db.session.query(db.Ratings, func.count('books_ratings_link.book').label('count'),
-                                       (db.Ratings.rating / 2).label('name')) \
-        .join(db.books_ratings_link)\
-        .join(db.Books)\
-        .filter(calibre_db.common_filters()) \
-        .group_by(text('books_ratings_link.rating'))\
-        .order_by(db.Ratings.rating).all()
-
-    pagination = Pagination((int(off) / (int(config.config_books_per_page)) + 1), config.config_books_per_page,
-                            len(entries))
-    element = list()
-    for entry in entries:
-        element.append(FeedObject(entry[0].id, _("{} Stars").format(entry.name)))
-    cc = calibre_db.get_cc_columns(config, filter_config_custom_read=True)
-    return render_xml_template('feed.xml', listelements=element, folder='opds.feed_ratings', pagination=pagination, cc=cc)
-
-
-@opds.route("/opds/ratings/<book_id>")
-@requires_basic_auth_if_no_ano
-def feed_ratings(book_id):
-    return render_xml_dataset(db.Ratings, book_id)
 
 
 @opds.route("/opds/formats")

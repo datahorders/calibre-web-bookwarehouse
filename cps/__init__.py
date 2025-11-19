@@ -159,24 +159,27 @@ def create_app():
             api_key = config.config_api_key
 
             if not api_key:
-                log.error("API backend enabled but no API key configured")
-            else:
-                # Initialize API backend
-                backend = EBooksAPIBackend(
-                    base_url=config.config_api_url,
-                    api_key=api_key
-                )
+                log.warning("API backend enabled but no API key configured - configure it in admin settings")
+                api_key = ""  # Use empty key to allow initialization
 
-                # Test connection
-                if backend.test_connection():
-                    # Replace calibre_db with API database wrapper
-                    global calibre_db
-                    calibre_db = api_db.APIDatabase(backend)
-                    # Mark database as configured when using API backend
-                    config.db_configured = True
-                    log.info("Successfully initialized API backend: {}".format(config.config_api_url))
-                else:
-                    log.error("Failed to connect to API backend: {}".format(config.config_api_url))
+            # Initialize API backend (always, even if connection test fails initially)
+            backend = EBooksAPIBackend(
+                base_url=config.config_api_url,
+                api_key=api_key
+            )
+
+            # Replace calibre_db with API database wrapper
+            global calibre_db
+            calibre_db = api_db.APIDatabase(backend)
+
+            # Mark database as configured when using API backend
+            config.db_configured = True
+
+            # Test connection (log result but don't fail)
+            if backend.test_connection():
+                log.info("Successfully initialized API backend: {}".format(config.config_api_url))
+            else:
+                log.error("Failed to connect to API backend: {} - check API key and URL in admin settings".format(config.config_api_url))
         except Exception as ex:
             log.error("Failed to initialize API backend: {}".format(ex))
 

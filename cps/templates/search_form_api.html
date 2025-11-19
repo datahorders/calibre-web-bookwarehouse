@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% block body %}
+<h1 class="{{page}}">{{title}}</h1>
+<div class="col-md-10 col-lg-6">
+  <form role="form" id="search" action="{{ url_for('search.advanced_search') }}" method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="alert alert-info">
+      <p><strong>{{_('Search Tips')}}</strong></p>
+      <ul>
+        <li>{{_('Use * as wildcard for multiple characters')}}</li>
+        <li>{{_('Use ? as wildcard for a single character')}}</li>
+        <li>{{_('Leave a field empty to search all')}}</li>
+      </ul>
+    </div>
+
+    <div class="form-group">
+      <label for="title">{{_('Book Title')}}</label>
+      <input type="text" class="form-control" name="title" id="title" value="" placeholder="{{_('e.g. Harry Potter or Harry*')}}">
+    </div>
+
+    <div class="form-group">
+      <label for="authors">{{_('Author')}}</label>
+      <input type="text" class="form-control" name="authors" id="authors" value="" placeholder="{{_('e.g. J.K. Rowling or J.K.*')}}">
+    </div>
+
+    <button id="btnSearchSubmit" type="submit" class="btn btn-primary">{{_('Submit')}}</button>
+    <a href="{{url_for('web.index')}}" class="btn btn-default">{{_('Cancel')}}</a>
+  </form>
+</div>
+{% endblock %}

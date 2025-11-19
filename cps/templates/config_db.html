@@ -1,128 +1,118 @@
 {% extends "layout.html" %}
-{% block flash %}
-<div id="spinning_success" class="row-fluid text-center" style="display:none;">
-    <div class="alert alert-info"><img id="img-spinner" src="{{ url_for('static', filename='css/libs/images/loading-icon.gif') }}"/></div>
-</div>
-{% endblock %}
 {% block body %}
 <div class="discover">
   <h2>{{title}}</h2>
-  <form role="form" method="POST" class="col-md-10 col-lg-6" action="{{ url_for('admin.db_configuration') }}" autocomplete="off">
-       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-       <label for="config_calibre_dir">{{_('Location of Calibre Database')}}</label>
-       <div class="form-group required input-group">
-        <input type="text" class="form-control" id="config_calibre_dir" name="config_calibre_dir" value="{% if config.config_calibre_dir != None %}{{ config.config_calibre_dir }}{% endif %}" autocomplete="off">
-        <span class="input-group-btn">
-          <button type="button" data-toggle="modal" id="calibre_modal_path" data-link="config_calibre_dir" data-filefilter="metadata.db" data-target="#fileModal" id="library_path" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
-        </span>
-      </div>
-      <div class="form-group required">
-        <input type="checkbox" id="config_calibre_split" name="config_calibre_split" data-control="split_settings" data-t ="{{ config.config_calibre_split_dir  }}" {% if config.config_calibre_split %}checked{% endif %} >
-        <label for="config_calibre_split">{{_('Separate Book Files from Library')}}</label>
-      </div>
-      <div data-related="split_settings">
-       <div class="form-group required input-group">
-        <input type="text" class="form-control" id="config_calibre_split_dir" name="config_calibre_split_dir" value="{% if config.config_calibre_split_dir != None %}{{ config.config_calibre_split_dir }}{% endif %}" autocomplete="off">
-        <span class="input-group-btn">
-          <button type="button" data-toggle="modal" id="calibre_modal_split_path" data-link="config_calibre_split_dir" data-filefilter="" data-target="#fileModal" id="book_path" class="btn btn-default"><span class="glyphicon glyphicon-folder-open"></span></button>
-        </span>
-      </div>
-      </div>
-    {% if feature_support['gdrive'] %}
-      <div class="form-group required">
-        <input type="checkbox" id="config_use_google_drive" name="config_use_google_drive" data-control="gdrive_settings" {% if config.config_use_google_drive %}checked{% endif %} >
-        <label for="config_use_google_drive">{{_('Use Google Drive?')}}</label>
-      </div>
-      {% if not gdriveError and config.config_use_google_drive %}
-        {% if show_authenticate_google_drive and config.config_use_google_drive %}
-          <div class="form-group required">
-            <a href="{{ url_for('gdrive.authenticate_google_drive') }}" id="gdrive_auth" class="btn btn-primary">{{_('Authenticate Google Drive')}}</a>
-          </div>
-        {% else %}
-            {% if not show_authenticate_google_drive %}
-            <div class="form-group required">
-              <label for="config_google_drive_folder">{{_('Google Drive Calibre folder')}}</label>
-              <select name="config_google_drive_folder" id="config_google_drive_folder" class="form-control">
-                {%  for gdrivefolder in gdrivefolders %}
-                <option value="{{ gdrivefolder.title }}" {% if gdrivefolder.title == config.config_google_drive_folder %}selected{% endif %}>{{ gdrivefolder.title }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            {% if config.config_google_drive_watch_changes_response %}
-              <label for="config_google_drive_watch_changes_response">{{_('Metadata Watch Channel ID')}}</label>
-              <div class="form-group input-group required">
-                <input type="text" class="form-control" name="config_google_drive_watch_changes_response" id="config_google_drive_watch_changes_response" value="{{ config.config_google_drive_watch_changes_response['id'] }} expires on {{ config.config_google_drive_watch_changes_response['expiration'] |  strftime }}" autocomplete="off" disabled="">
-                <span class="input-group-btn"><a href="{{ url_for('gdrive.revoke_watch_gdrive') }}" id="watch_revoke" class="btn btn-primary">{{_('Revoke')}}</a></span>
-              </div>
-            {% else %}
-              <a href="{{ url_for('gdrive.watch_gdrive') }}" id="enable_gdrive_watch" class="btn btn-primary">Enable watch of metadata.db</a>
-            {% endif %}
-          {% endif %}
-        {% endif %}
-      {% endif %}
-    {% endif %}
 
-    <!-- API Backend Configuration -->
+  <form id="api_config_form" role="form" method="POST" action="{{ url_for('admin.db_configuration') }}" autocomplete="off" class="col-md-10 col-lg-6">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="checkbox" id="config_use_api_backend" name="config_use_api_backend" value="on" checked style="display:none;">
+    <input type="hidden" id="config_calibre_dir" name="config_calibre_dir" value="/tmp/calibre-db-not-used">
+
     <div class="form-group">
-      <input type="checkbox" id="config_use_api_backend" name="config_use_api_backend" data-control="api_settings" {% if config.config_use_api_backend %}checked{% endif %} >
-      <label for="config_use_api_backend">{{_('Use External API Backend?')}}</label>
-      <div><small class="text-muted">{{_('Enable this to use an external eBooks API instead of local Calibre database')}}</small></div>
+      <label for="config_api_url">{{_('API Base URL')}}</label>
+      <input type="text" class="form-control" id="config_api_url" name="config_api_url"
+             value="{% if config.config_api_url %}{{ config.config_api_url }}{% endif %}"
+             placeholder="https://api.example.com">
     </div>
 
-    <div data-related="api_settings">
-      <div class="form-group">
-        <label for="config_api_url">{{_('API Base URL')}}</label>
-        <input type="text" class="form-control" id="config_api_url" name="config_api_url"
-               value="{% if config.config_api_url %}{{ config.config_api_url }}{% else %}https://ebooks-api.zenterprise.org{% endif %}"
-               autocomplete="off" placeholder="https://ebooks-api.zenterprise.org">
-      </div>
-
-      <div class="form-group">
-        <label for="config_api_key">{{_('API Key')}}</label>
-        <input type="password" class="form-control" id="config_api_key" name="config_api_key"
-               value="{% if config.config_api_key %}{{ config.config_api_key }}{% endif %}"
-               autocomplete="off" placeholder="ebk_...">
-        <small class="text-muted">{{_('Your API authentication key')}}</small>
-      </div>
-
-      <div class="form-group">
-        <label for="config_api_cache_hours">{{_('Cache Duration (hours)')}}</label>
-        <input type="number" class="form-control" id="config_api_cache_hours" name="config_api_cache_hours"
-               value="{% if config.config_api_cache_hours %}{{ config.config_api_cache_hours }}{% else %}168{% endif %}"
-               min="1" max="720">
-        <small class="text-muted">{{_('How long to cache API responses (default: 168 hours = 7 days)')}}</small>
-      </div>
-
-      <div class="form-group">
-        <label for="config_api_max_page">{{_('Maximum Browse Page')}}</label>
-        <input type="number" class="form-control" id="config_api_max_page" name="config_api_max_page"
-               value="{% if config.config_api_max_page %}{{ config.config_api_max_page }}{% else %}500{% endif %}"
-               min="1" max="10000">
-        <small class="text-muted">{{_('Limit pagination depth for performance (default: 500)')}}</small>
-      </div>
+    <div class="form-group">
+      <label for="config_api_key">{{_('API Key')}}</label>
+      <input type="text" class="form-control" id="config_api_key" name="config_api_key"
+             value="{% if config.config_api_key %}{{ config.config_api_key }}{% endif %}"
+             placeholder="Your BookWarehouse API key">
+      <small class="text-muted">{{_('Your BookWarehouse API authentication key')}}</small>
     </div>
 
-    <div class="col-sm-12">
-      <button id="db_submit" type="submit" class="btn btn-default">{{_('Save')}}</button>
-      <a href="{{ url_for('admin.admin') }}" id="config_back" class="btn btn-default">{{_('Cancel')}}</a>
+    <div class="form-group">
+      <label for="config_api_cache_hours">{{_('Cache Duration (hours)')}}</label>
+      <input type="number" class="form-control" id="config_api_cache_hours" name="config_api_cache_hours"
+             value="{% if config.config_api_cache_hours %}{{ config.config_api_cache_hours }}{% else %}168{% endif %}"
+             min="1" max="720">
+      <small class="text-muted">{{_('How long to cache API responses (default: 168 hours = 7 days)')}}</small>
+    </div>
+
+    <div class="form-group">
+      <label for="config_api_max_page">{{_('Maximum Browse Page')}}</label>
+      <input type="number" class="form-control" id="config_api_max_page" name="config_api_max_page"
+             value="{% if config.config_api_max_page %}{{ config.config_api_max_page }}{% else %}500{% endif %}"
+             min="1" max="10000">
+      <small class="text-muted">{{_('Limit pagination depth for performance (default: 500)')}}</small>
+    </div>
+
+    <div class="form-group">
+      <button id="test_api_connection" type="button" class="btn btn-info">
+        <span class="glyphicon glyphicon-link"></span> {{_('Test API Connection')}}
+      </button>
+      <div id="test_connection_result" style="margin-top: 10px;"></div>
+    </div>
+
+    <div class="form-group">
+      <button type="submit" class="btn btn-primary">{{_('Save')}}</button>
+      <a href="{{ url_for('admin.admin') }}" class="btn btn-default">{{_('Cancel')}}</a>
     </div>
   </form>
 </div>
 {% endblock %}
-{% block modal %}
-{{ filechooser_modal() }}
-{{ change_confirm_modal() }}
-<div id="InvalidDialog" class="modal fade" role="dialog">
-  <div class="modal-dialog modal-sm">
-    <!-- Modal content-->
-    <div class="modal-content">
-      <div class="modal-header bg-info"></div>
-      <div class="modal-body text-center">
-        <p>{{_('New db location is invalid, please enter valid path')}}</p>
-          <p></p>
-        <button type="button" class="btn btn-default" id="invalid_confirm" data-dismiss="modal">{{_('OK')}}</button>
-      </div>
-    </div>
-  </div>
-</div>
+
+{% block js %}
+<script>
+// Completely standalone JavaScript - no dependencies on main.js
+$(document).ready(function() {
+    // Test connection button
+    $('#test_api_connection').click(function() {
+        var btn = $(this);
+        var resultDiv = $('#test_connection_result');
+        var apiUrl = $('#config_api_url').val();
+        var apiKey = $('#config_api_key').val();
+
+        if (!apiUrl || !apiKey) {
+            resultDiv.html('<div class="alert alert-warning">Please enter both API URL and API Key</div>');
+            return;
+        }
+
+        btn.prop('disabled', true);
+        resultDiv.html('<div class="alert alert-info">Testing connection...</div>');
+
+        $.ajax({
+            url: '{{ url_for("admin.test_api_connection") }}',
+            method: 'POST',
+            data: JSON.stringify({
+                api_url: apiUrl,
+                api_key: apiKey
+            }),
+            contentType: 'application/json',
+            beforeSend: function(xhr) {
+                xhr.setRequestHeader('X-CSRF-TOKEN', '{{ csrf_token() }}');
+            },
+            success: function(response) {
+                btn.prop('disabled', false);
+                if (response.success) {
+                    resultDiv.html(
+                        '<div class="alert alert-success">' +
+                        '<strong>✓ Connection Successful!</strong><br>' +
+                        'Total Books: ' + (response.total_books || 0) +
+                        '</div>'
+                    );
+                } else {
+                    resultDiv.html(
+                        '<div class="alert alert-danger">' +
+                        '<strong>✗ Connection Failed</strong><br>' +
+                        'Error: ' + (response.error || 'Unknown error') +
+                        '</div>'
+                    );
+                }
+            },
+            error: function(xhr, status, error) {
+                btn.prop('disabled', false);
+                resultDiv.html(
+                    '<div class="alert alert-danger">' +
+                    '<strong>✗ Connection Failed</strong><br>' +
+                    'Error: ' + error +
+                    '</div>'
+                );
+            }
+        });
+    });
+});
+</script>
 {% endblock %}

@@ -1,0 +1,334 @@
+{% extends "layout.html" %}
+{% block body %}
+<h1 class="{{page}}">{{title}}</h1>
+
+<div class="col-md-10 col-lg-8">
+  <!-- Pending requests warning -->
+  {% if pending_count >= max_requests %}
+  <div class="alert alert-danger">
+    <strong>{{_('Maximum Requests Reached')}}</strong>
+    <p>{{_('You have %(count)s pending requests. Please wait for some to complete before submitting new requests.', count=pending_count)}}</p>
+    <a href="{{ url_for('requests.my_requests') }}" class="btn btn-primary">{{_('View My Requests')}}</a>
+  </div>
+  {% else %}
+
+  <!-- Info box -->
+  <div class="alert alert-info">
+    <p><strong>{{_('How to Request Books')}}</strong></p>
+    <ol>
+      <li>{{_('Search for a book using the search box below (optional)')}}</li>
+      <li>{{_('Or manually enter book details in the form')}}</li>
+      <li>{{_('Submit your request - the book will be automatically downloaded if available')}}</li>
+    </ol>
+    <p class="text-muted">{{_('You have %(count)s of %(max)s pending requests', count=pending_count, max=max_requests)}}</p>
+  </div>
+
+  <!-- External Search Section -->
+  <div class="panel panel-default">
+    <div class="panel-heading">
+      <h3 class="panel-title">{{_('Search for Books')}}</h3>
+    </div>
+    <div class="panel-body">
+      <!-- Search messages -->
+      <div id="searchMessage" style="display:none;"></div>
+
+      <div class="form-group">
+        <label for="searchQuery">{{_('Search Query')}}</label>
+        <div class="input-group">
+          <input type="text" class="form-control" id="searchQuery" placeholder="{{_('Enter book title, author, or ISBN')}}">
+          <span class="input-group-btn">
+            <button class="btn btn-primary" type="button" id="btnSearch">
+              <span class="glyphicon glyphicon-search"></span> {{_('Search')}}
+            </button>
+          </span>
+        </div>
+      </div>
+
+      <!-- Search results area -->
+      <div id="searchResults" style="display:none;">
+        <hr>
+        <h4>{{_('Search Results')}}</h4>
+        <div id="resultsList"></div>
+      </div>
+
+      <!-- Loading spinner -->
+      <div id="searchLoading" style="display:none;" class="text-center">
+        <p><span class="glyphicon glyphicon-refresh glyphicon-refresh-animate"></span> {{_('Searching...')}}</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual Entry Form -->
+  <div class="panel panel-default">
+    <div class="panel-heading">
+      <h3 class="panel-title">{{_('Manual Book Request')}}</h3>
+    </div>
+    <div class="panel-body">
+      <form role="form" id="requestForm" action="{{ url_for('requests.submit_request') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="source_url" id="source_url" value="">
+        <input type="hidden" name="cover_url" id="cover_url" value="">
+
+        <div class="form-group required">
+          <label for="isbn" class="control-label">{{_('ISBN')}} *</label>
+          <input type="text" class="form-control" name="isbn" id="isbn" required placeholder="{{_('e.g. 9780547928227 or 9798325011276')}}">
+          <p class="help-block">{{_('Enter the ISBN and we\'ll find the book automatically')}}</p>
+        </div>
+
+        <p class="help-block">
+          {{_('Just enter the ISBN above and click Submit Request. We\'ll handle the rest!')}}
+        </p>
+
+        <div class="form-group">
+          <button type="submit" class="btn btn-primary">
+            <span class="glyphicon glyphicon-download-alt"></span> {{_('Submit Request')}}
+          </button>
+          <a href="{{ url_for('requests.my_requests') }}" class="btn btn-default">
+            <span class="glyphicon glyphicon-list"></span> {{_('View My Requests')}}
+          </a>
+          <a href="{{url_for('web.index')}}" class="btn btn-default">{{_('Cancel')}}</a>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block header %}
+<style>
+.glyphicon-refresh-animate {
+  animation: spin 2s linear infinite;
+}
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.search-result-item {
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+.search-result-item:hover {
+  background-color: #f5f5f5;
+}
+.search-result-cover {
+  max-width: 60px;
+  max-height: 90px;
+  margin-right: 10px;
+}
+.required label:after {
+  content: " *";
+  color: red;
+}
+</style>
+{% endblock %}
+
+{% block js %}
+<script>
+$(document).ready(function() {
+  // Helper function to show inline messages
+  function showMessage(message, type) {
+    var alertClass = 'alert-' + (type || 'info');
+    $('#searchMessage')
+      .removeClass()
+      .addClass('alert ' + alertClass)
+      .html('<strong>' + message + '</strong>')
+      .fadeIn();
+
+    setTimeout(function() {
+      $('#searchMessage').fadeOut();
+    }, 5000);
+  }
+
+  // Search button click handler
+  $('#btnSearch').click(function() {
+    var query = $('#searchQuery').val().trim();
+    if (!query) {
+      showMessage("Please enter a search query", "warning");
+      return;
+    }
+
+    // Hide any previous messages
+    $('#searchMessage').hide();
+
+    // Show loading, hide results
+    $('#searchLoading').show();
+    $('#searchResults').hide();
+    $('#resultsList').empty();
+
+    // Call search endpoint
+    $.ajax({
+      url: '{{ url_for("requests.search_external") }}',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify({ query: query }),
+      success: function(data) {
+        $('#searchLoading').hide();
+        if (data.success && data.results && data.results.length > 0) {
+          var message = "Found " + data.results.length + " book(s)";
+          if (data.total_found && data.total_found > data.results.length) {
+            var filtered = data.total_found - data.results.length;
+            message += " (" + filtered + " already in library)";
+          }
+          showMessage(message, "success");
+          displayResults(data.results);
+          $('#searchResults').show();
+        } else if (data.success && data.total_found && data.total_found > 0) {
+          showMessage("Found " + data.total_found + " book(s), but all are already in your library.", "info");
+        } else {
+          showMessage("No results found. Try a different search query.", "info");
+        }
+      },
+      error: function(xhr) {
+        $('#searchLoading').hide();
+        var error = "Search failed";
+        if (xhr.responseJSON && xhr.responseJSON.error) {
+          error = xhr.responseJSON.error;
+        }
+        showMessage(error, "danger");
+      }
+    });
+  });
+
+  // Enter key in search box
+  $('#searchQuery').keypress(function(e) {
+    if (e.which == 13) {
+      $('#btnSearch').click();
+      return false;
+    }
+  });
+
+  // Find MD5 button click handler
+  $('#btnFindMD5').click(function() {
+    var title = $('#title').val().trim();
+    var authors = $('#authors').val().trim();
+
+    if (!title) {
+      showMessage("Please enter a book title first", "warning");
+      return;
+    }
+
+    // Disable button and show loading state
+    var $btn = $(this);
+    var originalHtml = $btn.html();
+    $btn.prop('disabled', true).html('<span class="glyphicon glyphicon-refresh glyphicon-refresh-animate"></span> Searching...');
+
+    // Call MD5 search endpoint
+    $.ajax({
+      url: '{{ url_for("requests.search_md5") }}',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify({ title: title, author: authors }),
+      success: function(data) {
+        $btn.prop('disabled', false).html(originalHtml);
+        if (data.success && data.md5) {
+          $('#md5').val(data.md5);
+          $('#md5').css('background-color', '#dff0d8'); // Green highlight
+          setTimeout(function() {
+            $('#md5').css('background-color', '');
+          }, 2000);
+          showMessage("MD5 found and filled automatically!", "success");
+        } else {
+          showMessage(data.error || "MD5 not found", "warning");
+        }
+      },
+      error: function(xhr) {
+        $btn.prop('disabled', false).html(originalHtml);
+        var error = "Failed to find MD5";
+        if (xhr.responseJSON && xhr.responseJSON.error) {
+          error = xhr.responseJSON.error;
+        }
+        showMessage(error, "danger");
+      }
+    });
+  });
+
+  // Display search results
+  function displayResults(results) {
+    var html = '';
+    results.forEach(function(book) {
+      html += '<div class="search-result-item">';
+      html += '<div class="row">';
+
+      // Cover image
+      if (book.cover_url) {
+        html += '<div class="col-xs-2">';
+        html += '<img src="' + book.cover_url + '" class="search-result-cover img-thumbnail" alt="Cover">';
+        html += '</div>';
+        html += '<div class="col-xs-10">';
+      } else {
+        html += '<div class="col-xs-12">';
+      }
+
+      // Book details
+      html += '<h4 style="margin-top:0;">' + escapeHtml(book.title) + '</h4>';
+      if (book.authors && book.authors.length > 0) {
+        html += '<p class="text-muted"><strong>Author:</strong> ' + escapeHtml(book.authors.join(', ')) + '</p>';
+      }
+      if (book.published_date) {
+        html += '<p class="text-muted"><strong>Published:</strong> ' + escapeHtml(book.published_date) + '</p>';
+      }
+      if (book.isbn13) {
+        html += '<p class="text-muted"><strong>ISBN-13:</strong> ' + escapeHtml(book.isbn13) + '</p>';
+      }
+      if (book.description) {
+        var desc = book.description.substring(0, 200);
+        if (book.description.length > 200) desc += '...';
+        html += '<p>' + escapeHtml(desc) + '</p>';
+      }
+
+      // Use this book button
+      html += '<button class="btn btn-sm btn-success use-result" ';
+      html += 'data-title="' + escapeHtml(book.title) + '" ';
+      html += 'data-authors="' + escapeHtml(book.authors ? book.authors.join(', ') : '') + '" ';
+      html += 'data-isbn="' + escapeHtml(book.isbn13 || book.isbn10 || '') + '" ';
+      html += 'data-cover="' + escapeHtml(book.cover_url || '') + '" ';
+      html += 'data-source="' + escapeHtml(book.source || '') + '">';
+      html += '<span class="glyphicon glyphicon-hand-right"></span> Use This Book';
+      html += '</button>';
+
+      html += '</div></div></div>';
+    });
+
+    $('#resultsList').html(html);
+
+    // Attach click handlers to "Use This Book" buttons
+    $('.use-result').click(function() {
+      $('#title').val($(this).data('title'));
+      $('#authors').val($(this).data('authors'));
+      $('#isbn').val($(this).data('isbn'));
+      $('#cover_url').val($(this).data('cover'));
+      $('#source_url').val($(this).data('source'));
+
+      // Scroll to form
+      $('html, body').animate({
+        scrollTop: $("#requestForm").offset().top - 20
+      }, 500);
+
+      // Highlight the form
+      $('#requestForm').parent().css('background-color', '#ffffcc');
+      setTimeout(function() {
+        $('#requestForm').parent().css('background-color', '');
+      }, 2000);
+
+      showMessage("Book details filled. Please add the MD5 hash and submit.", "success");
+    });
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    var map = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#039;'
+    };
+    return String(text).replace(/[&<>"']/g, function(m) { return map[m]; });
+  }
+});
+</script>
+
+{% endblock %}

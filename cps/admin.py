@@ -242,6 +242,54 @@ def db_configuration():
     return _db_configuration_result()
 
 
+@admi.route("/admin/test_api_connection", methods=["POST"])
+@user_login_required
+@admin_required
+def test_api_connection():
+    """Test API backend connection with provided credentials"""
+    import time
+    from .storage.api_backend import EBooksAPIBackend
+
+    try:
+        data = request.get_json()
+        api_url = data.get('api_url', '').strip()
+        api_key = data.get('api_key', '').strip()
+
+        if not api_url or not api_key:
+            return jsonify({
+                'success': False,
+                'error': 'API URL and API Key are required'
+            })
+
+        # Create temporary API backend instance
+        start_time = time.time()
+        api = EBooksAPIBackend(api_url, api_key)
+
+        # Test connection by fetching a small page of books
+        result = api.list_books(page=1, limit=1)
+        elapsed = time.time() - start_time
+
+        if result and result.get('success'):
+            return jsonify({
+                'success': True,
+                'version': 'v1',  # API version
+                'total_books': result.get('total', 0),
+                'response_time': f'{elapsed:.2f}s'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'API returned an error or no data'
+            })
+
+    except Exception as e:
+        log.error(f"API connection test failed: {str(e)}")
+        return jsonify({
+            'success': False,
+            'error': str(e)
+        })
+
+
 @admi.route("/admin/config", methods=["GET"])
 @user_login_required
 @admin_required
@@ -1153,22 +1201,25 @@ def _configuration_gdrive_helper(to_save):
 
 def _configuration_api_backend_helper(to_save):
     """Handle API backend configuration updates"""
-    # Update checkbox
-    config.config_use_api_backend = "config_use_api_backend" in to_save
+    # API backend is always enabled
+    config.config_use_api_backend = True
+    reboot_required = False
 
     if config.config_use_api_backend:
-        # Update API URL
-        _config_string(to_save, "config_api_url")
+        # Update API URL - restart required if changed
+        reboot_required |= _config_string(to_save, "config_api_url")
 
-        # Update API key (will be auto-encrypted by config save)
+        # Update API key (will be auto-encrypted by config save) - restart required if changed
         if "config_api_key" in to_save and to_save["config_api_key"]:
-            _config_string(to_save, "config_api_key")
+            reboot_required |= _config_string(to_save, "config_api_key")
 
         # Update cache hours
         _config_int(to_save, "config_api_cache_hours")
 
         # Update max page
         _config_int(to_save, "config_api_max_page")
+
+    return reboot_required
 
 
 def _configuration_oauth_helper(to_save):
@@ -1814,7 +1865,7 @@ def _db_configuration_update_helper():
                 flash(_("DB is not Writeable"), category="warning")
 
     # Handle API backend configuration
-    _configuration_api_backend_helper(to_save)
+    reboot_required = _configuration_api_backend_helper(to_save)
 
     # Set db_configured flag based on mode
     if use_api_backend:
@@ -1825,6 +1876,11 @@ def _db_configuration_update_helper():
         calibre_db.update_config(config, config.config_calibre_dir, ub.app_DB_path)
 
     config.save()
+
+    # Restart server if API backend config changed
+    if reboot_required:
+        web_server.stop(True)
+
     return _db_configuration_result(None, gdrive_error)
 
 

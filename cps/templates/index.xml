@@ -22,24 +22,6 @@
     <updated>{{ current_time }}</updated>
     <content type="text">{{_('Books sorted alphabetically')}}</content>
   </entry>
-  {% if current_user.check_visibility(g.constants.SIDEBAR_HOT) %}
-  <entry>
-    <title>{{_('Hot Books')}}</title>
-    <link href="{{url_for('opds.feed_hot')}}" type="application/atom+xml;profile=opds-catalog"/>
-    <id>{{url_for('opds.feed_hot')}}</id>
-    <updated>{{ current_time }}</updated>
-    <content type="text">{{_('Popular publications from this catalog based on Downloads.')}}</content>
-  </entry>
-  {%endif %}  
-  {% if current_user.check_visibility(g.constants.SIDEBAR_BEST_RATED) %}
-  <entry>
-    <title>{{_('Top Rated Books')}}</title>
-    <link href="{{url_for('opds.feed_best_rated')}}" type="application/atom+xml;profile=opds-catalog"/>
-    <id>{{url_for('opds.feed_best_rated')}}</id>
-    <updated>{{ current_time }}</updated>
-    <content type="text">{{_('Popular publications from this catalog based on Rating.')}}</content>
-  </entry>
-  {%endif %}
   {% if current_user.check_visibility(g.constants.SIDEBAR_RECENT) %}
   <entry>
     <title>{{_('Recently added Books')}}</title>
@@ -117,15 +99,6 @@
     <id>{{url_for('opds.feed_languagesindex')}}</id>
     <updated>{{ current_time }}</updated>
     <content type="text">{{_('Books ordered by Languages')}}</content>
-  </entry>
-  {% endif %}
-  {% if current_user.check_visibility(g.constants.SIDEBAR_RATING) %}
-  <entry>
-    <title>{{_('Ratings')}}</title>
-    <link href="{{url_for('opds.feed_ratingindex')}}" type="application/atom+xml;profile=opds-catalog"/>
-    <id>{{url_for('opds.feed_ratingindex')}}</id>
-    <updated>{{ current_time }}</updated>
-    <content type="text">{{_('Books ordered by Rating')}}</content>
   </entry>
   {% endif %}
   {% if current_user.check_visibility(g.constants.SIDEBAR_FORMAT) %}

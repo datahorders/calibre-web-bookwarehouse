@@ -186,8 +186,15 @@
                         <span class="glyphicon glyphicon-tags"></span>
 
                         {% for tag in entry.tags %}
-                            <a href="{{ url_for('web.books_list', data='category', sort_param='stored', book_id=tag.id) }}"
-                               class="btn btn-xs btn-info" role="button">{{ tag.name }}</a>
+                            {% if tag.slug %}
+                                {# API genre tag with slug - link to genre page #}
+                                <a href="{{ url_for('web.genre_books', genre_slug=tag.slug) }}"
+                                   class="btn btn-xs btn-info" role="button">{{ tag.name }}</a>
+                            {% else %}
+                                {# Regular Calibre tag - link to category page #}
+                                <a href="{{ url_for('web.books_list', data='category', sort_param='stored', book_id=tag.id) }}"
+                                   class="btn btn-xs btn-info" role="button">{{ tag.name }}</a>
+                            {% endif %}
                         {% endfor %}
                     </p>
 
@@ -340,16 +347,9 @@
                     {% endif %}
 
                 {% endif %}
-                {% if current_user.role_edit() %}
-                    <div class="col-sm-12">
-                        <div class="btn-group" role="group" aria-label="Edit/Delete book">
-                            <a href="{{ url_for('edit-book.show_edit_book', book_id=entry.id) }}"
-                               class="btn btn-sm btn-primary" id="edit_book" role="button"><span
-                                    class="glyphicon glyphicon-edit"></span> {{ _('Edit Metadata') }}</a>
-                        </div>
-                        <div class="btn btn-default" data-back="{{ url_for('web.index') }}" id="back">{{_('Cancel')}}</div>
-                   </div>
-                {% endif %}
+                <div class="col-sm-12">
+                    <div class="btn btn-default" data-back="{{ url_for('web.index') }}" id="back">{{_('Cancel')}}</div>
+                </div>
         </div>
     </div>
 </div>

@@ -145,40 +145,69 @@ class APIBook:
         self.id = api_data.get('id')
         self.title = api_data.get('title', 'Unknown')
         self.sort = self.title  # For sorting
-        self.author_sort = ', '.join(api_data.get('authors', ['Unknown']))
+
+        # BookWarehouse uses 'author' (string) not 'authors' (array)
+        author_field = api_data.get('author') or api_data.get('authors', ['Unknown'])
+        if isinstance(author_field, str):
+            # Split comma-separated authors
+            authors_list = [a.strip() for a in author_field.split(',')]
+            self.author_sort = author_field
+        else:
+            # Legacy array format
+            authors_list = author_field
+            self.author_sort = ', '.join(authors_list)
 
         # Timestamps - ensure they're datetime objects, not strings
         now = datetime.now(timezone.utc)
         self.timestamp = self._parse_datetime(api_data.get('created_at')) or now
         self.last_modified = self._parse_datetime(api_data.get('updated_at')) or now
 
-        # Pubdate - can be a year or a date
-        year = api_data.get('year')
-        if year:
-            try:
-                self.pubdate = datetime(int(year), 1, 1, 0, 0, 0, 0)
-            except (ValueError, TypeError):
+        # Pubdate - try published_date first, fallback to year
+        published_date = api_data.get('published_date')
+        if published_date:
+            parsed_date = self._parse_datetime(published_date)
+            if parsed_date:
+                self.pubdate = parsed_date
+            else:
+                # Try parsing just the year from string like "2023-02-02" or "2023"
+                try:
+                    year_str = published_date.split('-')[0] if '-' in published_date else published_date
+                    self.pubdate = datetime(int(year_str), 1, 1, 0, 0, 0, 0)
+                except (ValueError, TypeError, AttributeError):
+                    self.pubdate = self.DEFAULT_PUBDATE
+        else:
+            year = api_data.get('year')
+            if year:
+                try:
+                    self.pubdate = datetime(int(year), 1, 1, 0, 0, 0, 0)
+                except (ValueError, TypeError):
+                    self.pubdate = self.DEFAULT_PUBDATE
+            else:
                 self.pubdate = self.DEFAULT_PUBDATE
-        else:
-            self.pubdate = self.DEFAULT_PUBDATE
 
-        # Series - parse from API data
-        series_data = api_data.get('series', [])
-        if series_data and len(series_data) > 0:
-            series_info = series_data[0]  # Take first series
-            self.series_index = str(series_info.get('index', 1.0))
+        # Series - BookWarehouse uses flat fields series_name and series_index
+        series_name = api_data.get('series_name')
+        if series_name:
+            self.series_index = str(api_data.get('series_index', 1.0))
         else:
-            self.series_index = "1.0"
+            # Fallback to legacy series array format
+            series_data = api_data.get('series', [])
+            if series_data and len(series_data) > 0:
+                series_info = series_data[0]
+                self.series_index = str(series_info.get('index', 1.0))
+            else:
+                self.series_index = "1.0"
 
         # File system (not used with API)
         self.path = ""
 
-        # Cover
-        self.has_cover = 1 if api_data.get('cover_url') else 0
+        # Cover - BookWarehouse uses has_cover boolean and cover_id
+        self.has_cover = 1 if api_data.get('has_cover') or api_data.get('cover_url') or api_data.get('cover_id') else 0
+        self.cover_id = api_data.get('cover_id')
 
         # Identifiers
         self.uuid = self.id
-        self.isbn = ""
+        self.isbn = api_data.get('isbn', '')
         self.lccn = ""
         self.flags = 1
 
@@ -186,59 +215,253 @@ class APIBook:
         self._api_data = api_data
 
         # Parse authors - create simple Author objects
-        # Need to set Books attribute after self is fully initialized
-        authors_list = api_data.get('authors', ['Unknown'])
+        # authors_list was already created above during author_sort setup
         self.authors = []
         for idx, author in enumerate(authors_list):
             author_obj = type('Author', (), {
                 'name': author,
                 'sort': author,
-                'id': idx + 1,
+                'id': author,  # Use author name as ID for URL routing
                 'Books': None  # Will be set after __init__
             })()
             self.authors.append(author_obj)
 
         # Parse language - create simple Language objects
-        lang = api_data.get('language', 'eng')
+        # Convert 2-letter ISO 639-1 codes to 3-letter ISO 639-2 codes
+        lang_2letter = api_data.get('language', 'en')
+        lang_code_map = {
+            'en': 'eng',
+            'es': 'spa',
+            'fr': 'fra',
+            'de': 'deu',
+            'it': 'ita',
+            'pt': 'por',
+            'ru': 'rus',
+            'ja': 'jpn',
+            'zh': 'zho',
+            'ar': 'ara',
+            'hi': 'hin',
+            'nl': 'nld',
+            'sv': 'swe',
+            'pl': 'pol',
+            'tr': 'tur',
+            'ko': 'kor',
+            # Add more as needed
+        }
+        lang_3letter = lang_code_map.get(lang_2letter, lang_2letter)  # Fallback to original if not in map
+
         self.languages = [
             type('Language', (), {
-                'lang_code': lang,
+                'lang_code': lang_3letter,
                 'id': 1
             })()
         ]
 
-        # Empty lists for compatibility
-        self.tags = []
-        self.ratings = []
-        self.publishers = []
-        self.comments = []
-        self.identifiers = []
+        # Parse publisher - create Publisher object
+        publisher_name = api_data.get('publisher')
+        if publisher_name:
+            self.publishers = [
+                type('Publishers', (), {
+                    'name': publisher_name,
+                    'sort': publisher_name,
+                    'id': 1,
+                    'get': lambda: publisher_name
+                })()
+            ]
+        else:
+            self.publishers = []
 
-        # Parse series - create Series objects
-        series_data = api_data.get('series', [])
+        # Parse description/comments - create Comments object
+        description = api_data.get('description', '').strip()
+        if description:
+            self.comments = [
+                type('Comments', (), {
+                    'text': description,
+                    'book': self.id,
+                    'id': 1,
+                    'get': lambda: description
+                })()
+            ]
+        else:
+            self.comments = []
+
+        # Parse tags and genres from API
+        # BookWarehouse API returns both 'tags' and 'genres' arrays when fetching individual books
+        self.tags = []
+
+        # Add genres from 'genres' array (returned by /books/{id} endpoint)
+        genres = api_data.get('genres', [])
+        for genre in genres:
+            if isinstance(genre, dict):
+                genre_name = genre.get('name', '')
+                genre_id = genre.get('id', len(self.tags) + 1)
+                genre_slug = genre.get('slug', '')
+            else:
+                genre_name = str(genre)
+                genre_id = len(self.tags) + 1
+                genre_slug = ''
+
+            if genre_name:
+                tag_obj = type('Tags', (), {
+                    'id': genre_id,
+                    'name': genre_name,
+                    'slug': genre_slug,
+                    'get': lambda s=genre_name: s
+                })()
+                self.tags.append(tag_obj)
+
+        # Add tags from 'tags' array (returned by /books/{id} endpoint)
+        tags = api_data.get('tags', [])
+        for tag in tags:
+            if isinstance(tag, dict):
+                tag_name = tag.get('name', '')
+                tag_id = tag.get('id', len(self.tags) + 1)
+            else:
+                tag_name = str(tag)
+                tag_id = len(self.tags) + 1
+
+            if tag_name and not any(t.name == tag_name for t in self.tags):
+                tag_obj = type('Tags', (), {
+                    'id': tag_id,
+                    'name': tag_name,
+                    'slug': None,  # Tags don't have slugs, only genres do
+                    'get': lambda s=tag_name: s
+                })()
+                self.tags.append(tag_obj)
+
+        # Fallback: Parse subjects as tags if genres/tags arrays are empty
+        if not self.tags:
+            subjects = api_data.get('subjects', [])
+            for idx, subject in enumerate(subjects):
+                if subject:
+                    tag_obj = type('Tags', (), {
+                        'id': idx + 1,
+                        'name': subject,
+                        'slug': None,  # Subjects don't have slugs
+                        'get': lambda s=subject: s
+                    })()
+                    self.tags.append(tag_obj)
+
+        # Parse identifiers from API data
+        class APIIdentifier:
+            def __init__(self, id, type, val, book_id, url):
+                self.id = id
+                self.type = type
+                self.val = val
+                self.book = book_id
+                self._url = url
+
+            def format_type(self):
+                return self.type.upper() if self.type == 'isbn' else self.type.capitalize()
+
+            def __repr__(self):
+                return self._url
+
+            def __str__(self):
+                return self._url
+
+        def make_identifier_url(id_type, val):
+            """Create URL for identifier"""
+            format_type = id_type.lower()
+            if format_type == "isbn":
+                return f"https://www.worldcat.org/isbn/{val}"
+            elif format_type == "amazon" or format_type == "asin":
+                return f"https://amazon.com/dp/{val}"
+            elif format_type == "google":
+                return f"https://books.google.com/books?id={val}"
+            elif format_type == "goodreads":
+                return f"https://www.goodreads.com/book/show/{val}"
+            elif format_type == "kobo":
+                return f"https://www.kobo.com/ebook/{val}"
+            else:
+                return f"#{val}"
+
+        self.identifiers = []
+        identifier_id = 1
+
+        # Add ISBN13 (BookWarehouse uses isbn13 field)
+        isbn13_val = api_data.get('isbn13') or api_data.get('isbn')
+        if isbn13_val:
+            isbn_url = make_identifier_url('isbn', isbn13_val)
+            self.identifiers.append(APIIdentifier(identifier_id, 'isbn', isbn13_val, self.id, isbn_url))
+            identifier_id += 1
+            # Update self.isbn with isbn13
+            self.isbn = isbn13_val
+
+        # Add ISBN10 if different from ISBN13
+        isbn10_val = api_data.get('isbn10')
+        if isbn10_val and isbn10_val != isbn13_val:
+            isbn_url = make_identifier_url('isbn', isbn10_val)
+            self.identifiers.append(APIIdentifier(identifier_id, 'isbn', isbn10_val, self.id, isbn_url))
+            identifier_id += 1
+
+        # Add ASIN (Amazon)
+        asin_val = api_data.get('asin')
+        if asin_val:
+            asin_url = make_identifier_url('asin', asin_val)
+            self.identifiers.append(APIIdentifier(identifier_id, 'asin', asin_val, self.id, asin_url))
+            identifier_id += 1
+
+        # Check for identifiers object (future-proofing if API adds this)
+        identifiers_data = api_data.get('identifiers', {})
+
+        # Add other common identifiers if present in identifiers object
+        for id_type in ['google', 'goodreads', 'kobo']:
+            if identifiers_data.get(id_type):
+                id_val = identifiers_data[id_type]
+                id_url = make_identifier_url(id_type, id_val)
+                self.identifiers.append(APIIdentifier(identifier_id, id_type, id_val, self.id, id_url))
+                identifier_id += 1
+
+        # Ratings - leave empty for now (API doesn't provide ratings)
+        self.ratings = []
+
+        # Parse series - BookWarehouse uses series_name, fallback to array format
         self.series = []
-        for series_info in series_data:
+        series_name = api_data.get('series_name')
+        if series_name:
+            # BookWarehouse format - create Series object from flat fields
             series_obj = type('Series', (), {
-                'id': series_info.get('id'),
-                'name': series_info.get('name', 'Unknown Series'),
-                'sort': series_info.get('name', 'Unknown Series')
+                'id': series_name,  # Use name as ID for filtering
+                'name': series_name,
+                'sort': series_name
             })()
             self.series.append(series_obj)
+        else:
+            # Legacy array format
+            series_data = api_data.get('series', [])
+            for series_info in series_data:
+                series_obj = type('Series', (), {
+                    'id': series_info.get('id'),
+                    'name': series_info.get('name', 'Unknown Series'),
+                    'sort': series_info.get('name', 'Unknown Series')
+                })()
+                self.series.append(series_obj)
 
-        # File formats - parse from API formats/files
+        # File formats - BookWarehouse uses file_format (string), fallback to formats array
         self.data = []
-        formats = api_data.get('formats', [])
-
-        # For testing: assume all books are EPUB if no formats provided
-        if not formats:
-            formats = ['EPUB']
+        file_format = api_data.get('file_format')
+        if file_format:
+            # BookWarehouse format - single format string
+            formats = [file_format]
+        else:
+            # Legacy formats array
+            formats = api_data.get('formats', [])
+            # For testing: assume all books are EPUB if no formats provided
+            if not formats:
+                formats = ['EPUB']
 
         for fmt in formats:
+            # Trust the API's format - don't fetch file content for performance
+            # (Previously this was downloading 100 bytes per book to verify format,
+            # causing 40-900ms delay per book!)
+            actual_format = fmt.upper()
+
             # Create a simple Data object for each format
             self.data.append(
                 type('Data', (), {
-                    'format': fmt.upper(),
-                    'uncompressed_size': 0,  # API doesn't provide size
+                    'format': actual_format,
+                    'uncompressed_size': api_data.get('file_size', 0),
                     'name': self.title,
                     'book': self.id
                 })()
@@ -377,18 +600,24 @@ class APIDatabase:
             return [], 0, {}
 
         books = [APIBook(book_data) for book_data in result.get('books', [])]
-        total = result.get('total', 0)
+
+        # BookWarehouse uses nested pagination object, fallback to flat structure
+        if 'pagination' in result:
+            total = result['pagination'].get('total', 0)
+        else:
+            total = result.get('total', 0)
 
         return books, total, result
 
-    def get_book_list(self, offset=None, limit=None, order=None):
+    def get_book_list(self, offset=None, limit=None, order=None, sort_param=None):
         """
         Get paginated book list
 
         Args:
             offset: Page offset
             limit: Results per page
-            order: Sort order (ignored for now - API doesn't support)
+            order: Sort order (SQLAlchemy order objects)
+            sort_param: Direct sort parameter string (new, abc, etc.)
 
         Returns:
             Tuple of (results, count, pagination_info)
@@ -396,14 +625,106 @@ class APIDatabase:
         page = (offset // limit) + 1 if offset and limit else 1
         page_size = limit or 20
 
-        log.debug(f"Fetching book list, page {page}, limit {page_size}")
-        result = self.backend.list_books(page=page, limit=page_size)
+        # Map Calibre-Web sort orders to API sort parameters
+        sort_by = None
+        sort_order = None
+
+        # If sort_param is provided, use it directly
+        if sort_param:
+            print(f"[DEBUG] get_book_list received sort_param: {sort_param}", flush=True)
+            # Map Calibre-Web sort_param to API sort parameters
+            # API supports: title, author, published_date, created_at, updated_at
+            sort_map = {
+                'pubnew': ('published_date', 'desc'),
+                'pubold': ('published_date', 'asc'),
+                'abc': ('title', 'asc'),
+                'zyx': ('title', 'desc'),
+                'new': ('created_at', 'desc'),
+                'old': ('created_at', 'asc'),
+                'authaz': ('author', 'asc'),
+                'authza': ('author', 'desc'),
+                'seriesasc': ('title', 'asc'),  # Fallback: API doesn't support series sort
+                'seriesdesc': ('title', 'desc'),
+                'stored': ('created_at', 'desc'),  # Default sort
+            }
+            if sort_param in sort_map:
+                sort_by, sort_order = sort_map[sort_param]
+                print(f"[DEBUG] Mapped to sort_by={sort_by}, sort_order={sort_order}", flush=True)
+                log.info(f"Using sort_param: {sort_param} -> sort_by={sort_by}, sort_order={sort_order}")
+            else:
+                # Default fallback for unknown sort params
+                sort_by, sort_order = ('created_at', 'desc')
+                log.info(f"Unknown sort_param: {sort_param}, using default: created_at desc")
+        elif order:
+            # order can be either a list or a single order object
+            order_list = order if isinstance(order, list) else [order]
+
+            if len(order_list) > 0:
+                order_obj = order_list[0]
+                log.info(f"Processing order object: {order_obj}, type: {type(order_obj)}, dir: {dir(order_obj)}")
+
+                # Extract sort field and direction from SQLAlchemy order
+                try:
+                    # Check for UnaryExpression (desc/asc wrapper)
+                    if hasattr(order_obj, 'element'):
+                        element = order_obj.element
+                        log.info(f"Has element: {element}, element type: {type(element)}")
+
+                        if hasattr(element, 'key'):
+                            field_name = element.key
+                            log.info(f"Field name from element.key: {field_name}")
+                        elif hasattr(element, 'name'):
+                            field_name = element.name
+                            log.info(f"Field name from element.name: {field_name}")
+                        else:
+                            field_name = str(element)
+                            log.info(f"Field name from str(element): {field_name}")
+
+                        # Map Calibre-Web field names to API field names
+                        field_map = {
+                            'timestamp': 'created_at',
+                            'pubdate': 'published_date',
+                            'sort': 'title',
+                            'author_sort': 'author'
+                        }
+                        sort_by = field_map.get(field_name, field_name)
+
+                        # Check if it's descending
+                        order_type = str(type(order_obj))
+                        if 'desc' in order_type.lower() or (hasattr(order_obj, 'modifier') and 'desc' in str(order_obj.modifier)):
+                            sort_order = 'desc'
+                        else:
+                            sort_order = 'asc'
+
+                        log.info(f"Extracted: sort_by={sort_by}, sort_order={sort_order}")
+                    elif hasattr(order_obj, 'key'):
+                        # Direct column reference (ascending)
+                        field_name = order_obj.key
+                        field_map = {
+                            'timestamp': 'created_at',
+                            'pubdate': 'published_date',
+                            'sort': 'title',
+                            'author_sort': 'author'
+                        }
+                        sort_by = field_map.get(field_name, field_name)
+                        sort_order = 'asc'
+                        log.info(f"Direct column: sort_by={sort_by}, sort_order={sort_order}")
+                except Exception as e:
+                    log.error(f"Error parsing order: {e}", exc_info=True)
+
+        log.debug(f"Fetching book list, page {page}, limit {page_size}, sort_by={sort_by}, sort_order={sort_order}")
+        result = self.backend.list_books(page=page, limit=page_size, sort_by=sort_by, sort_order=sort_order)
 
         if not result or not result.get('success'):
             return [], 0, {}
 
         books = [APIBook(book_data) for book_data in result.get('books', [])]
-        total = result.get('total', 0)
+
+        # BookWarehouse uses nested pagination object, fallback to flat structure
+        if 'pagination' in result:
+            total = result['pagination'].get('total', 0)
+        else:
+            total = result.get('total', 0)
 
         return books, total, result
 
@@ -706,8 +1027,9 @@ class APIDatabase:
         if not pagesize:
             pagesize = 20  # Default page size
 
-        # Check if series_id is passed in kwargs (for API backend)
+        # Check if series_id or sort_param is passed in kwargs (for API backend)
         series_id = kwargs.get('series_id')
+        sort_param = kwargs.get('sort_param')
 
         # If not in kwargs, try to extract from filter
         if not series_id and db_filter is not None:
@@ -737,7 +1059,12 @@ class APIDatabase:
             # Fetch books in this series from API
             result = self.backend.get_series_books(series_id, page=page, limit=pagesize)
             if result and result.get('success'):
-                books = [APIBook(book_data) for book_data in result.get('books', [])]
+                books_data = result.get('books', [])
+                books = []
+                for book_data in books_data:
+                    # Cache each book for faster detail view loading
+                    self._cache_book(book_data)
+                    books.append(APIBook(book_data))
                 total = result.get('book_count', 0)
             else:
                 books = []
@@ -746,8 +1073,18 @@ class APIDatabase:
             # Use the get_book_list method for general listing
             books, total, result = self.get_book_list(
                 offset=(page - 1) * pagesize if page > 1 else 0,
-                limit=pagesize
+                limit=pagesize,
+                order=order,
+                sort_param=sort_param
             )
+
+            # Cache books from list for faster detail view loading
+            if result and result.get('success'):
+                for book in books:
+                    # Books from get_book_list are already APIBook objects
+                    # Re-cache from their internal _api_data
+                    if hasattr(book, '_api_data'):
+                        self._cache_book(book._api_data)
 
         # Use Calibre-Web's Pagination class
         from .pagination import Pagination

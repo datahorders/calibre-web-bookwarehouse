@@ -54,6 +54,15 @@ def simple_search():
 @search.route("/advsearch", methods=['POST'])
 @login_required_if_no_ano
 def advanced_search():
+    # For API backend, use simplified search with title/author
+    if config.config_use_api_backend:
+        values = {
+            'title': request.form.get('title', '').strip(),
+            'authors': request.form.get('authors', '').strip()
+        }
+        flask_session['query'] = json.dumps(values)
+        return redirect(url_for('web.books_list', data="advsearch", sort_param='stored', query=""))
+
     values = dict(request.form)
     params = ['include_tag', 'exclude_tag', 'include_serie', 'exclude_serie', 'include_shelf', 'exclude_shelf',
               'include_language', 'exclude_language', 'include_extension', 'exclude_extension']
@@ -66,6 +75,12 @@ def advanced_search():
 @search.route("/advsearch", methods=['GET'])
 @login_required_if_no_ano
 def advanced_search_form():
+    # For API backend, show simplified search form with title/author only
+    if config.config_use_api_backend:
+        return render_title_template('search_form_api.html',
+                                    title=_("Advanced Search"),
+                                    page="advsearch")
+
     # Build custom columns names
     cc = calibre_db.get_cc_columns(config, filter_config_custom_read=True)
     return render_prepare_search_form(cc)
@@ -240,6 +255,60 @@ def extend_search_term(searchterm,
 
 
 def render_adv_search_results(term, offset=None, order=None, limit=None):
+    # For API backend, use simplified search with title/author
+    if config.config_use_api_backend:
+        title = term.get('title', '').strip() if term.get('title') else None
+        author = term.get('authors', '').strip() if term.get('authors') else None
+
+        if not title and not author:
+            return render_title_template('search.html',
+                                       searchterm="",
+                                       entries=[],
+                                       result_count=0,
+                                       title=_("Search"),
+                                       page="search",
+                                       order=[None, None])
+
+        page = (offset // limit) + 1 if offset and limit else 1
+        page_size = limit or 20
+
+        # Call API with field-specific search
+        result = calibre_db.backend.search_books(query=None, page=page, limit=page_size, title=title, author=author)
+
+        if result and result.get('success'):
+            from .api_db import APIBook
+            books = [APIBook(book_data) for book_data in result.get('books', [])]
+            total = result.get('total', 0)
+
+            # Create search term display string
+            search_terms = []
+            if title:
+                search_terms.append(f"Title: {title}")
+            if author:
+                search_terms.append(f"Author: {author}")
+            searchterm = ", ".join(search_terms)
+
+            from .pagination import Pagination
+            pagination = Pagination(page, page_size, total)
+
+            return render_title_template('search.html',
+                                       searchterm=searchterm,
+                                       adv_searchterm=searchterm,
+                                       entries=books,
+                                       result_count=total,
+                                       title=_("Search"),
+                                       page="search",
+                                       pagination=pagination,
+                                       order=order)
+        else:
+            return render_title_template('search.html',
+                                       searchterm="",
+                                       entries=[],
+                                       result_count=0,
+                                       title=_("Search"),
+                                       page="search",
+                                       order=[None, None])
+
     sort = order[0] if order else [db.Books.sort]
     pagination = None
 

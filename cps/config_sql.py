@@ -115,9 +115,9 @@ class _Settings(_Base):
     config_google_drive_folder = Column(String)
     config_google_drive_watch_changes_response = Column(JSON, default={})
 
-    # API Backend Configuration (external eBooks API)
-    config_use_api_backend = Column(Boolean, default=False)
-    config_api_url = Column(String, default='https://ebooks-api.zenterprise.org')
+    # API Backend Configuration (BookWarehouse API)
+    config_use_api_backend = Column(Boolean, default=True)
+    config_api_url = Column(String, default='https://bookwarehouse.arkyn.tech')
     config_api_key_e = Column(String)  # Encrypted
     config_api_key = Column(String)
     config_api_cache_hours = Column(Integer, default=168)  # 7 days
@@ -356,11 +356,15 @@ class ConfigSQL(object):
                 else:
                     setattr(self, k, v)
 
-        have_metadata_db = bool(self.config_calibre_dir)
-        if have_metadata_db:
-            db_file = os.path.join(self.config_calibre_dir, 'metadata.db')
-            have_metadata_db = os.path.isfile(db_file)
-        self.db_configured = have_metadata_db
+        # When using API backend, we don't need metadata.db
+        if self.config_use_api_backend:
+            self.db_configured = True
+        else:
+            have_metadata_db = bool(self.config_calibre_dir)
+            if have_metadata_db:
+                db_file = os.path.join(self.config_calibre_dir, 'metadata.db')
+                have_metadata_db = os.path.isfile(db_file)
+            self.db_configured = have_metadata_db
         
         from . import cli_param
         if os.environ.get('FLASK_DEBUG'):

@@ -78,6 +78,9 @@ def mimetype_filter(val):
 @jinjia.app_template_filter('formatdate')
 def formatdate_filter(val):
     try:
+        # If date is January 1st, only show the year (indicates year-only data)
+        if val.month == 1 and val.day == 1:
+            return str(val.year)
         return format_date(val, format='medium')
     except AttributeError as e:
         log.error('Babel error: %s, Current user locale: %s, Current User: %s', e,

@@ -1,0 +1,215 @@
+{% extends "layout.html" %}
+{% block body %}
+<h1 class="{{page}}">{{title}}</h1>
+
+<div class="col-md-12">
+  <div class="btn-toolbar" role="toolbar">
+    <div class="btn-group" role="group">
+      <a href="{{ url_for('requests.request_form') }}" class="btn btn-primary">
+        <span class="glyphicon glyphicon-plus"></span> {{_('Request New Book')}}
+      </a>
+    </div>
+  </div>
+
+  <br><br>
+
+  {% if requests %}
+  <div class="table-responsive">
+    <table class="table table-striped table-hover">
+      <thead>
+        <tr>
+          <th>{{_('Title')}}</th>
+          <th>{{_('Author(s)')}}</th>
+          <th>{{_('Format')}}</th>
+          <th>{{_('Status')}}</th>
+          <th>{{_('Requested')}}</th>
+          <th>{{_('Details')}}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in requests %}
+        <tr>
+          <td>
+            <strong>{{ req.title }}</strong>
+            {% if req.isbn %}
+            <br><small class="text-muted">ISBN: {{ req.isbn }}</small>
+            {% endif %}
+          </td>
+          <td>{{ req.authors or _('Unknown') }}</td>
+          <td>
+            <span class="label label-default">{{ req.preferred_format|upper }}</span>
+          </td>
+          <td>
+            {% if req.status == 'pending' %}
+            <span class="label label-warning">
+              <span class="glyphicon glyphicon-time"></span> {{_('Pending')}}
+            </span>
+            {% elif req.status == 'downloading' %}
+            <span class="label label-info">
+              <span class="glyphicon glyphicon-download-alt"></span> {{_('Downloading')}}
+            </span>
+            {% elif req.status == 'completed' %}
+            <span class="label label-success">
+              <span class="glyphicon glyphicon-ok"></span> {{_('Completed')}}
+            </span>
+            {% elif req.status == 'failed' %}
+            <span class="label label-danger">
+              <span class="glyphicon glyphicon-remove"></span> {{_('Failed')}}
+            </span>
+            {% else %}
+            <span class="label label-default">{{ req.status }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ req.created_at.strftime('%Y-%m-%d %H:%M') if req.created_at else _('Unknown') }}
+          </td>
+          <td>
+            <button class="btn btn-xs btn-info" data-toggle="modal" data-target="#detailsModal{{ req.id }}">
+              <span class="glyphicon glyphicon-info-sign"></span> {{_('View')}}
+            </button>
+
+            {% if req.book_id %}
+            <a href="{{ url_for('web.show_book', book_id=req.book_id) }}" class="btn btn-xs btn-success">
+              <span class="glyphicon glyphicon-book"></span> {{_('Open Book')}}
+            </a>
+            {% endif %}
+          </td>
+        </tr>
+
+        <!-- Details Modal -->
+        <div class="modal fade" id="detailsModal{{ req.id }}" tabindex="-1" role="dialog">
+          <div class="modal-dialog" role="document">
+            <div class="modal-content">
+              <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                  <span aria-hidden="true">&times;</span>
+                </button>
+                <h4 class="modal-title">{{ req.title }}</h4>
+              </div>
+              <div class="modal-body">
+                <dl class="dl-horizontal">
+                  <dt>{{_('Title')}}:</dt>
+                  <dd>{{ req.title }}</dd>
+
+                  {% if req.authors %}
+                  <dt>{{_('Author(s)')}}:</dt>
+                  <dd>{{ req.authors }}</dd>
+                  {% endif %}
+
+                  {% if req.isbn %}
+                  <dt>{{_('ISBN')}}:</dt>
+                  <dd>{{ req.isbn }}</dd>
+                  {% endif %}
+
+                  {% if req.md5 %}
+                  <dt>{{_('MD5 Hash')}}:</dt>
+                  <dd><code>{{ req.md5 }}</code></dd>
+                  {% endif %}
+
+                  <dt>{{_('Format')}}:</dt>
+                  <dd>{{ req.preferred_format|upper }}</dd>
+
+                  <dt>{{_('Status')}}:</dt>
+                  <dd>
+                    {% if req.status == 'pending' %}
+                    <span class="label label-warning">{{_('Pending')}}</span>
+                    {% elif req.status == 'downloading' %}
+                    <span class="label label-info">{{_('Downloading')}}</span>
+                    {% elif req.status == 'completed' %}
+                    <span class="label label-success">{{_('Completed')}}</span>
+                    {% elif req.status == 'failed' %}
+                    <span class="label label-danger">{{_('Failed')}}</span>
+                    {% else %}
+                    <span class="label label-default">{{ req.status }}</span>
+                    {% endif %}
+                  </dd>
+
+                  {% if req.monitoring_id %}
+                  <dt>{{_('Monitoring ID')}}:</dt>
+                  <dd><code>{{ req.monitoring_id }}</code></dd>
+                  {% endif %}
+
+                  {% if req.book_id %}
+                  <dt>{{_('Book ID')}}:</dt>
+                  <dd><code>{{ req.book_id }}</code></dd>
+                  {% endif %}
+
+                  <dt>{{_('Requested')}}:</dt>
+                  <dd>{{ req.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') if req.created_at else _('Unknown') }}</dd>
+
+                  {% if req.updated_at and req.updated_at != req.created_at %}
+                  <dt>{{_('Last Updated')}}:</dt>
+                  <dd>{{ req.updated_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}</dd>
+                  {% endif %}
+
+                  {% if req.error_message %}
+                  <dt>{{_('Error')}}:</dt>
+                  <dd class="text-danger">{{ req.error_message }}</dd>
+                  {% endif %}
+
+                  {% if req.cover_url %}
+                  <dt>{{_('Cover')}}:</dt>
+                  <dd><img src="{{ req.cover_url }}" class="img-thumbnail" style="max-width: 150px;" alt="Cover"></dd>
+                  {% endif %}
+
+                  {% if req.source_url %}
+                  <dt>{{_('Source')}}:</dt>
+                  <dd><a href="{{ req.source_url }}" target="_blank">{{ req.source_url }}</a></dd>
+                  {% endif %}
+                </dl>
+
+                {% if req.api_response %}
+                <hr>
+                <h5>{{_('API Response')}}</h5>
+                <pre style="max-height: 200px; overflow-y: auto; font-size: 11px;">{{ req.api_response }}</pre>
+                {% endif %}
+              </div>
+              <div class="modal-footer">
+                {% if req.book_id %}
+                <a href="{{ url_for('web.show_book', book_id=req.book_id) }}" class="btn btn-success">
+                  <span class="glyphicon glyphicon-book"></span> {{_('Open Book')}}
+                </a>
+                {% endif %}
+                <button type="button" class="btn btn-default" data-dismiss="modal">{{_('Close')}}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Summary stats -->
+  <div class="panel panel-default">
+    <div class="panel-body">
+      <div class="row">
+        <div class="col-sm-3 text-center">
+          <h3>{{ requests|selectattr('status', 'equalto', 'pending')|list|length }}</h3>
+          <p class="text-muted">{{_('Pending')}}</p>
+        </div>
+        <div class="col-sm-3 text-center">
+          <h3>{{ requests|selectattr('status', 'equalto', 'downloading')|list|length }}</h3>
+          <p class="text-muted">{{_('Downloading')}}</p>
+        </div>
+        <div class="col-sm-3 text-center">
+          <h3>{{ requests|selectattr('status', 'equalto', 'completed')|list|length }}</h3>
+          <p class="text-muted">{{_('Completed')}}</p>
+        </div>
+        <div class="col-sm-3 text-center">
+          <h3>{{ requests|selectattr('status', 'equalto', 'failed')|list|length }}</h3>
+          <p class="text-muted">{{_('Failed')}}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="alert alert-info">
+    <h4>{{_('No Requests Yet')}}</h4>
+    <p>{{_('You haven\'t requested any books yet. Click the button above to request your first book!')}}</p>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

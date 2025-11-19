@@ -34,8 +34,6 @@ def main():
     from .basic import basic
     from .opds import opds
     from .admin import admi
-    from .gdrive import gdrive
-    from .editbooks import editbook
     from .about import about
     from .search import search
     from .search_metadata import meta
@@ -43,6 +41,7 @@ def main():
     from .tasks_status import tasks
     from .error_handler import init_errorhandler
     from .remotelogin import remotelogin
+    from .requests import requests_bp
     try:
         from .kobo import kobo, get_kobo_activated
         from .kobo_auth import kobo_auth
@@ -74,8 +73,7 @@ def main():
     app.register_blueprint(admi)
     app.register_blueprint(remotelogin)
     app.register_blueprint(meta)
-    app.register_blueprint(gdrive)
-    app.register_blueprint(editbook)
+    app.register_blueprint(requests_bp)
     if kobo_available:
         app.register_blueprint(kobo)
         app.register_blueprint(kobo_auth)

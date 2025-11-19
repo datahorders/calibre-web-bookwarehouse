@@ -1,0 +1,71 @@
+{% extends "layout.html" %}
+{% block body %}
+<h1 class="{{page}}">{{_(title)}}</h1>
+
+<div class="row">
+    {% if genres %}
+        {% for genre in genres %}
+        <div class="col-xs-6 col-sm-4 col-md-3 col-lg-2">
+            <div class="panel panel-default genre-card">
+                <a href="{{url_for('web.genre_books', genre_slug=genre.slug)}}">
+                    <div class="panel-body text-center">
+                        <h4 class="genre-name">{{genre.name}}</h4>
+                        <p class="text-muted">
+                            <span class="badge">{{genre.book_count}}</span>
+                            {% if genre.book_count == 1 %}
+                                {{_('book')}}
+                            {% else %}
+                                {{_('books')}}
+                            {% endif %}
+                        </p>
+                    </div>
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="col-xs-12">
+            <p class="text-center text-muted">{{_('No genres found')}}</p>
+        </div>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block css %}
+<style>
+.genre-card {
+    margin-bottom: 15px;
+    transition: all 0.3s ease;
+    min-height: 120px;
+}
+
+.genre-card:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    transform: translateY(-2px);
+}
+
+.genre-card a {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+.genre-card .panel-body {
+    padding: 20px 10px;
+}
+
+.genre-name {
+    margin: 0 0 10px 0;
+    font-size: 16px;
+    font-weight: 600;
+    word-wrap: break-word;
+}
+
+.genre-card .badge {
+    font-size: 14px;
+    margin-right: 5px;
+    background-color: #428bca;
+}
+</style>
+{% endblock %}

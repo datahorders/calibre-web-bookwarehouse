@@ -234,3 +234,4 @@ from .usermanagement import login_required_if_no_ano, user_login_required
 - Application stores config in SQLite database (separate from Calibre DB)
 - Calibre database path must be set in admin interface after first run
 - Optional features require configuration (LDAP, OAuth, Google Drive, etc.)
+- use swagger whenever using the api. https://bookwarehouse.arkyn.tech/swagger/index.html

@@ -597,6 +597,30 @@ class Thumbnail(Base):
     expiration = Column(DateTime, nullable=True)
 
 
+class BookRequest(Base):
+    __tablename__ = 'book_request'
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('user.id'), nullable=False)
+    title = Column(String, nullable=False)
+    authors = Column(String)  # Comma-separated list of authors
+    isbn = Column(String)
+    md5 = Column(String)  # Anna's Archive MD5 hash
+    source_url = Column(String)  # External source URL (Google Books, etc.)
+    cover_url = Column(String)
+    preferred_format = Column(String, default='epub')
+    status = Column(String, default='pending')  # pending, downloading, completed, failed
+    monitoring_id = Column(String)  # API monitoring record ID
+    book_id = Column(String)  # Book UUID after successful download
+    api_response = Column(String)  # JSON response from API
+    error_message = Column(String)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    def __repr__(self):
+        return '<BookRequest %r: %r>' % (self.id, self.title)
+
+
 # Add missing tables during migration of database
 def add_missing_tables(engine, _session):
     if not engine.dialect.has_table(engine.connect(), "archived_book"):
@@ -605,6 +629,8 @@ def add_missing_tables(engine, _session):
         Thumbnail.__table__.create(bind=engine)
     if not engine.dialect.has_table(engine.connect(), "api_cached_books"):
         CachedBook.__table__.create(bind=engine)
+    if not engine.dialect.has_table(engine.connect(), "book_request"):
+        BookRequest.__table__.create(bind=engine)
 
 
 # migrate all settings missing in registration table

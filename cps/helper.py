@@ -39,6 +39,7 @@ from sqlalchemy.sql.expression import true, false, and_, or_, text, func
 from sqlalchemy.exc import InvalidRequestError, OperationalError
 from werkzeug.datastructures import Headers
 from werkzeug.security import generate_password_hash
+from werkzeug.exceptions import HTTPException
 from markupsafe import escape
 from urllib.parse import quote
 
@@ -741,19 +742,29 @@ def get_book_cover_internal(book, resolution=None):
         if config.config_use_api_backend:
             try:
                 log.debug(f"API backend cover request for book {book.id}, has_cover={book.has_cover}")
-                # APIBook instances have _api_data with cover_url
+                # APIBook instances have _api_data
                 if hasattr(book, '_api_data'):
-                    cover_path = book._api_data.get('cover_url')
-                    log.debug(f"Book has _api_data, cover_path={cover_path}")
-                    if cover_path:
+                    # Map resolution to BookWarehouse cover size
+                    size_map = {
+                        1: 'thumbnail',  # 400x600
+                        2: 'medium',     # 800x1200
+                        None: 'medium'   # Default
+                    }
+                    size = size_map.get(resolution, 'medium')
+
+                    # Use the backend's get_cover_url method with book ID and size
+                    cover_url = calibre_db.backend.get_cover_url(book.id, size=size)
+                    log.debug(f"Book cover URL: {cover_url}")
+
+                    if cover_url:
                         # Fetch cover from API with authentication and proxy to browser
                         import requests
                         from flask import make_response
 
-                        cover_url = f"{config.config_api_url}{cover_path}"
+                        # Send API key for authentication
+                        headers = {'X-API-Key': config.config_api_key}
                         log.debug(f"Fetching cover from API: {cover_url}")
 
-                        headers = {'X-API-Key': config.config_api_key}
                         response = requests.get(cover_url, headers=headers, timeout=10)
 
                         if response.status_code == 200:
@@ -1116,69 +1127,66 @@ def get_download_link(book_id, book_format, client):
     book_format = book_format.split(".")[0]
     book = calibre_db.get_filtered_book(book_id, allow_show_archived=True)
     if book:
-        # If using API backend, proxy the download (requires authentication)
-        if config.config_use_api_backend:
-            # Update download stats for registered users
-            if current_user.is_authenticated:
-                ub.update_download(book_id, int(current_user.id))
+        # Update download stats for registered users
+        if current_user.is_authenticated:
+            ub.update_download(book_id, int(current_user.id))
 
-            # Fetch file from API with authentication and proxy to browser
-            import requests
-            from flask import Response
+        # Fetch file from API with authentication and proxy to browser
+        import requests
+        from flask import Response, flash
 
-            download_url = f"{config.config_api_url}/api/books/{book_id}/download"
-            log.info(f'Downloading book: {book.title} for {current_user.name}')
+        download_url = f"{config.config_api_url}/api/v1/books/{book_id}/download"
+        log.info(f'Downloading book: {book.title} for {current_user.name}')
 
-            headers = {'X-API-Key': config.config_api_key}
+        headers = {'X-API-Key': config.config_api_key}
 
-            try:
-                response = requests.get(download_url, headers=headers, stream=True, timeout=30)
+        try:
+            response = requests.get(download_url, headers=headers, stream=True, timeout=30)
 
-                if response.status_code == 200:
-                    # Build filename
-                    file_name = book.title
-                    if len(book.authors) > 0:
-                        file_name = file_name + ' - ' + book.authors[0].name
-                    if client == "kindle":
-                        file_name = get_valid_filename(file_name, replace_whitespace=False, force_unidecode=True)
-                    else:
-                        file_name = quote(get_valid_filename(file_name, replace_whitespace=False))
-
-                    # Create response with proper headers
-                    def generate():
-                        for chunk in response.iter_content(chunk_size=8192):
-                            if chunk:
-                                yield chunk
-
-                    resp = Response(generate(), mimetype=response.headers.get('Content-Type', 'application/epub+zip'))
-                    resp.headers['Content-Disposition'] = f'attachment; filename="{file_name}.{book_format}"; filename*=UTF-8\'\'{file_name}.{book_format}'
-                    if 'Content-Length' in response.headers:
-                        resp.headers['Content-Length'] = response.headers['Content-Length']
-                    return resp
+            if response.status_code == 200:
+                # Build filename
+                file_name = book.title
+                if len(book.authors) > 0:
+                    file_name = file_name + ' - ' + book.authors[0].name
+                if client == "kindle":
+                    file_name = get_valid_filename(file_name, replace_whitespace=False, force_unidecode=True)
                 else:
-                    log.error(f"Failed to download book from API: HTTP {response.status_code}")
-                    abort(404)
-            except Exception as ex:
-                log.error_or_exception(ex)
-                abort(500)
+                    file_name = quote(get_valid_filename(file_name, replace_whitespace=False))
 
-        data1 = calibre_db.get_book_format(book.id, book_format.upper())
-        if data1:
-            # collect downloaded books only for registered user and not for anonymous user
-            if current_user.is_authenticated:
-                ub.update_download(book_id, int(current_user.id))
-            file_name = book.title
-            if len(book.authors) > 0:
-                file_name = file_name + ' - ' + book.authors[0].name
-            if client == "kindle":
-                file_name = get_valid_filename(file_name, replace_whitespace=False, force_unidecode=True)
+                # Create response with proper headers
+                def generate():
+                    for chunk in response.iter_content(chunk_size=8192):
+                        if chunk:
+                            yield chunk
+
+                resp = Response(generate(), mimetype=response.headers.get('Content-Type', 'application/epub+zip'))
+                resp.headers['Content-Disposition'] = f'attachment; filename="{file_name}.{book_format}"; filename*=UTF-8\'\'{file_name}.{book_format}'
+                if 'Content-Length' in response.headers:
+                    resp.headers['Content-Length'] = response.headers['Content-Length']
+                return resp
+            elif response.status_code == 404:
+                log.error(f"Book file not found in API: {book.title} ({book_id})")
+                flash(f"This book has no downloadable file. The import may have failed. Please try requesting it again.", category="error")
+                abort(404)
+            elif response.status_code == 503:
+                log.error(f"API service unavailable for book download: {book.title} ({book_id})")
+                flash(f"The book download service is temporarily unavailable. Please try again later.", category="error")
+                abort(503)
             else:
-                file_name = quote(get_valid_filename(file_name, replace_whitespace=False))
-            headers = Headers()
-            headers["Content-Type"] = mimetypes.types_map.get('.' + book_format, "application/octet-stream")
-            headers["Content-Disposition"] = ('attachment; filename="{}.{}"; filename*=UTF-8\'\'{}.{}').format(
-                file_name, book_format, file_name, book_format)
-            return do_download_file(book, book_format, client, data1, headers)
+                log.error(f"Failed to download book from API: HTTP {response.status_code} - {book.title} ({book_id})")
+                flash(f"Failed to download book (HTTP {response.status_code}). Please try again.", category="error")
+                abort(response.status_code)
+        except requests.exceptions.RequestException as ex:
+            log.error(f"Network error downloading book from API: {str(ex)}")
+            flash("Network error while downloading book. Please try again.", category="error")
+            abort(503)
+        except HTTPException:
+            # Re-raise HTTP exceptions (from abort() calls above)
+            raise
+        except Exception as ex:
+            log.error_or_exception(ex)
+            flash("An unexpected error occurred while downloading the book.", category="error")
+            abort(500)
     else:
         log.error("Book id {} not found for downloading".format(book_id))
     abort(404)

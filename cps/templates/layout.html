@@ -55,6 +55,9 @@
           {% if current_user.is_authenticated or g.allow_anonymous %}
           <ul class="nav navbar-nav ">
             <li><a href="{{url_for('search.advanced_search')}}" id="advanced_search"><span class="glyphicon glyphicon-search"></span><span class="hidden-sm"> {{_('Advanced Search')}}</span></a></li>
+            {% if config.config_use_api_backend and current_user.is_authenticated %}
+            <li><a href="{{url_for('requests.request_form')}}" id="request_book"><span class="glyphicon glyphicon-download-alt"></span><span class="hidden-sm"> {{_('Request Book')}}</span></a></li>
+            {% endif %}
             {% if simple==true %} <li><a href="{{url_for('basic.index')}}" id="basic"><span class="glyphicon glyphicon-phone"></span><span>{{_('Simple Theme')}}</span></a><li>{% endif %}
           </ul>
           {% endif %}
@@ -73,18 +76,6 @@
                     {% endif %}
                 </ul>
               </li>
-              {% endif %}
-              {% if current_user.role_upload() and g.allow_upload %}
-                  <li>
-                    <form id="form-upload" class="navbar-form" action="{{ url_for('edit-book.upload') }}" data-title="{{_('Uploading...')}}" data-footer="{{_('Close')}}" data-failed="{{_('Error')}}" data-message="{{_('Upload done, processing, please wait...')}}" method="post" enctype="multipart/form-data">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <div class="form-group">
-                        <span class="btn btn-default btn-file">{{_('Upload')}}<input id="btn-upload" name="btn-upload"
-                        type="file" accept="{% for format in accept %}.{% if format != ''%}{{format}}{% else %}*{% endif %}{{ ',' if not loop.last }}{% endfor %}" multiple></span>
-                        <input class="hide" id="btn-upload2" name="btn-upload2" type="file" accept="{% for format in accept %}.{% if format != ''%}{{format}}{% else %}*{% endif %}{{ ',' if not loop.last }}{% endfor %}">
-                      </div>
-                    </form>
-                  </li>
               {% endif %}
               {% if not current_user.is_anonymous and not simple%}
                 <li class="top_tasks"><a id="top_tasks" href="{{url_for('tasks.get_tasks_status')}}"><span class="glyphicon glyphicon-tasks"></span> <span class="hidden-sm">{{_('Tasks')}}</span></a></li>
@@ -150,6 +141,14 @@
                     <li id="nav_{{element['id']}}" {% if page == element['page'] %}class="active"{% endif %}><a href="{{url_for(element['link'], data=element['page'], sort_param='stored')}}"><span class="glyphicon {{element['glyph']}}"></span> {{_(element['text'])}}</a></li>
                 {% endif %}
               {% endfor %}
+              {% if config.config_use_api_backend %}
+                <li id="nav_genres" {% if page == 'genres' %}class="active"{% endif %}><a href="{{url_for('web.genre_list')}}"><span class="glyphicon glyphicon-tag"></span> {{_('Genres')}}</a></li>
+              {% endif %}
+              {% if not current_user.is_anonymous %}
+                <li class="nav-head hidden-xs">{{_('Book Requests')}}</li>
+                <li id="nav_request_book" {% if page == 'request_book' %}class="active"{% endif %}><a href="{{url_for('requests.request_form')}}"><span class="glyphicon glyphicon-download-alt"></span> {{_('Request Book')}}</a></li>
+                <li id="nav_my_requests" {% if page == 'my_requests' %}class="active"{% endif %}><a href="{{url_for('requests.my_requests')}}"><span class="glyphicon glyphicon-list"></span> {{_('My Requests')}}</a></li>
+              {% endif %}
               {% if current_user.is_authenticated or g.allow_anonymous %}
                 <li class="nav-head hidden-xs public-shelves">{{_('Shelves')}}</li>
                 {% for shelf in g.shelves_access %}
