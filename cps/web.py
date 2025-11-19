@@ -93,7 +93,13 @@ def add_security_headers(resp):
     default_src = ([host.strip() for host in config.config_trustedhosts.split(',') if host] +
                    ["'self'", "'unsafe-inline'", "'unsafe-eval'"])
     csp = "default-src " + ' '.join(default_src)
-    csp += "; font-src 'self' data:"
+
+    # Allow CDN resources for Bootstrap 5, HTMX, Alpine.js (Phase 1 modernization)
+    csp += "; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com"
+    csp += "; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net"
+    csp += "; style-src-elem 'self' 'unsafe-inline' https://cdn.jsdelivr.net"
+
+    csp += "; font-src 'self' data: https://cdn.jsdelivr.net"
     if request.endpoint == "web.read_book":
         csp += " blob: "
     csp += "; img-src 'self'"
@@ -102,7 +108,7 @@ def add_security_headers(resp):
     # API backend covers are proxied through Calibre-Web, so no external domain needed
     csp += " data:"
     if request.endpoint == "web.read_book":
-        csp += " blob: ; style-src-elem 'self' blob: 'unsafe-inline'"
+        csp += " blob:"
     csp += "; object-src 'none';"
     resp.headers['Content-Security-Policy'] = csp
     resp.headers['X-Content-Type-Options'] = 'nosniff'
