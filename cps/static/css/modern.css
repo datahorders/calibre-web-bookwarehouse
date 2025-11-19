@@ -242,13 +242,21 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
 
 /* Ensure navbar brand aligns with nav items */
 .navbar-brand {
-  padding: 15px 15px !important;
-  line-height: 20px !important;
-  height: 50px !important;
-  display: flex !important;
-  align-items: center !important;
-  font-size: 18px !important;
+  padding: 12px 15px !important;
+  line-height: 26px !important;
+  height: auto !important;
+  display: inline-block !important;
+  font-size: 20px !important;
   margin: 0 !important;
+  vertical-align: middle !important;
+  float: left !important;
+}
+
+/* Override any theme-specific brand styling */
+.navbar-default .navbar-brand {
+  padding: 12px 15px !important;
+  font-size: 20px !important;
+  line-height: 26px !important;
 }
 
 .navbar-header {
