@@ -208,17 +208,42 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
 .navbar-form,
 .navbar-nav,
 .navbar-brand {
-  vertical-align: middle;
+  vertical-align: middle !important;
 }
 
 .navbar-form .form-control {
   vertical-align: middle;
 }
 
+/* Ensure all navbar links are aligned properly */
+.navbar-nav > li {
+  display: inline-block !important;
+  float: left !important;
+}
+
 .navbar-nav > li > a {
-  line-height: 20px;
-  padding-top: 15px;
-  padding-bottom: 15px;
+  line-height: 20px !important;
+  padding: 15px !important;
+  display: block !important;
+  vertical-align: middle !important;
+}
+
+/* Align icons with text in navbar */
+.navbar-nav > li > a > i {
+  vertical-align: middle !important;
+  margin-right: 4px;
+}
+
+/* Fix right-side navbar alignment */
+.navbar-nav.navbar-right > li > a {
+  padding: 15px !important;
+  line-height: 20px !important;
+}
+
+/* Ensure navbar brand aligns with nav items */
+.navbar-brand {
+  padding: 15px !important;
+  line-height: 20px !important;
 }
 
 .navbar-header {
