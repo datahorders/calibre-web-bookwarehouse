@@ -112,6 +112,15 @@
           </ul>
           {% endif %}
           <ul class="nav navbar-nav navbar-right" id="main-nav">
+            <!-- Theme Switcher - Phase 11 -->
+            <li x-data="themeSwitch()" x-cloak>
+              <a href="#" @click.prevent="toggleTheme()"
+                 class="theme-toggle"
+                 :title="theme === 'dark' ? '{{_("Switch to light mode")}}' : '{{_("Switch to dark mode")}}'">
+                <i :class="theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill'"></i>
+                <span class="d-sm-none d-md-inline" x-text="theme === 'dark' ? '{{_("Light")}}' : '{{_("Dark")}}'"></span>
+              </a>
+            </li>
             {% if current_user.is_authenticated or g.allow_anonymous %}
               {% if g.current_theme == 1 %}
               <li class="dropdown"><a href="#" class="dropdown-toggle profileDrop" data-bs-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false"><i class="bi bi-person"></i></a>
@@ -289,6 +298,46 @@
     <!-- MODERNIZATION: Modern JS Framework Stack -->
     <!-- HTMX 1.9.10 - Ready for Phase 5 (AJAX replacement, requires backend changes) -->
     <script src="https://unpkg.com/htmx.org@1.9.10" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
+    <!-- Theme Switcher - Phase 11 Dark Mode -->
+    <script>
+      // Theme switcher Alpine.js component
+      document.addEventListener('alpine:init', () => {
+        Alpine.data('themeSwitch', () => ({
+          theme: localStorage.getItem('theme') || 'light',
+
+          init() {
+            // Apply saved theme on page load
+            this.applyTheme();
+
+            // Listen for system theme changes
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+              if (!localStorage.getItem('theme')) {
+                this.theme = e.matches ? 'dark' : 'light';
+                this.applyTheme();
+              }
+            });
+          },
+
+          toggleTheme() {
+            this.theme = this.theme === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('theme', this.theme);
+            this.applyTheme();
+          },
+
+          applyTheme() {
+            document.documentElement.setAttribute('data-theme', this.theme);
+          }
+        }));
+      });
+
+      // Apply theme immediately (before Alpine loads) to prevent flash
+      (function() {
+        const savedTheme = localStorage.getItem('theme');
+        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      })();
+    </script>
     <!-- Alpine.js 3.13.5 - Ready for Phase 6 (jQuery replacement, requires JS refactoring) -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
     <!-- Bootstrap 5.3.2 JS Bundle - Primary framework (replaces Bootstrap 3.4.1) -->
