@@ -197,6 +197,30 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
   min-height: 50px !important;
 }
 
+/* Hide toggle button on desktop (it's for mobile only) */
+@media (min-width: 768px) {
+  .navbar-toggle {
+    display: none !important;
+  }
+}
+
+/* Fix navbar vertical alignment */
+.navbar-form,
+.navbar-nav,
+.navbar-brand {
+  vertical-align: middle;
+}
+
+.navbar-form .form-control {
+  vertical-align: middle;
+}
+
+.navbar-nav > li > a {
+  line-height: 20px;
+  padding-top: 15px;
+  padding-bottom: 15px;
+}
+
 .navbar-header {
   float: left !important;
   display: block !important;
