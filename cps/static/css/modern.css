@@ -242,8 +242,13 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
 
 /* Ensure navbar brand aligns with nav items */
 .navbar-brand {
-  padding: 15px !important;
+  padding: 15px 15px !important;
   line-height: 20px !important;
+  height: 50px !important;
+  display: flex !important;
+  align-items: center !important;
+  font-size: 18px !important;
+  margin: 0 !important;
 }
 
 .navbar-header {
