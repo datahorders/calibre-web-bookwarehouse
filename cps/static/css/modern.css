@@ -74,24 +74,45 @@
 
 /* Bootstrap 3 col-sm-* classes - ensure they work at correct breakpoint */
 @media (min-width: 768px) {
-  .row-fluid .col-sm-2 {
-    flex: 0 0 16.666667%;
-    max-width: 16.666667%;
+  .row-fluid .col-sm-2,
+  #main-nav + .col-sm-2,
+  .container-fluid > .row-fluid > .col-sm-2 {
+    flex: 0 0 16.666667% !important;
+    max-width: 16.666667% !important;
+    width: 16.666667% !important;
+    position: relative !important;
   }
 
-  .row-fluid .col-sm-10 {
-    flex: 0 0 83.333333%;
-    max-width: 83.333333%;
+  .row-fluid .col-sm-10,
+  .container-fluid > .row-fluid > .col-sm-10 {
+    flex: 0 0 83.333333% !important;
+    max-width: 83.333333% !important;
+    width: 83.333333% !important;
+    position: relative !important;
   }
 }
 
 /* On mobile, stack columns vertically */
 @media (max-width: 767px) {
   .row-fluid .col-sm-2,
-  .row-fluid .col-sm-10 {
-    flex: 0 0 100%;
-    max-width: 100%;
+  .row-fluid .col-sm-10,
+  #main-nav + .col-sm-2 {
+    flex: 0 0 100% !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    position: relative !important;
   }
+}
+
+/* Override caliBlur theme sidebar styles that break the grid */
+#main-nav + .col-sm-2::after {
+  display: none !important;
+}
+
+.col-sm-2.navigation,
+#main-nav + .col-sm-2 {
+  overflow-y: visible !important;
+  height: auto !important;
 }
 
 /* Fix navbar layout - prevent Bootstrap 5 from interfering */
