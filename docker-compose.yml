@@ -1,6 +1,9 @@
 services:
   calibre-web:
-    image: gitlab-container.zenterprise.org/zendrive-users/calibre-web:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: calibre-web:local
     container_name: calibre-web
     restart: unless-stopped
     ports:

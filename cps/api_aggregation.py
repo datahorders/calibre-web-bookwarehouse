@@ -83,7 +83,7 @@ def aggregate_authors_by_letter(backend, letter, page=1, per_page=50, sort='name
 
     # Get total from pagination
     pagination = result.get('pagination', {})
-    total_books = pagination.get('total', 0) if pagination else result.get('total', 0)
+    total_books = pagination.get('total_items', pagination.get('total', 0)) if pagination else result.get('total', 0)
 
     # Extract unique authors from this page of books
     # Books are sorted by author, so same author's books are consecutive
@@ -188,7 +188,7 @@ def aggregate_series_by_letter(backend, letter, page=1, per_page=50):
 
         # Check if we've reached the end
         pagination = result.get('pagination', {})
-        total_available = pagination.get('total', 0) if pagination else result.get('total', 0)
+        total_available = pagination.get('total_items', pagination.get('total', 0)) if pagination else result.get('total', 0)
 
         if books_fetched >= total_available:
             break
@@ -283,7 +283,7 @@ def aggregate_publishers_by_letter(backend, letter, page=1, per_page=50):
 
         # Check if we've reached the end
         pagination = result.get('pagination', {})
-        total_available = pagination.get('total', 0) if pagination else result.get('total', 0)
+        total_available = pagination.get('total_items', pagination.get('total', 0)) if pagination else result.get('total', 0)
 
         if books_fetched >= total_available:
             break
@@ -407,7 +407,7 @@ def aggregate_languages(backend, page=1, per_page=50, sort='name', order='asc'):
 
         # Check if we've reached the end
         pagination = result.get('pagination', {})
-        total_available = pagination.get('total', 0) if pagination else result.get('total', 0)
+        total_available = pagination.get('total_items', pagination.get('total', 0)) if pagination else result.get('total', 0)
 
         if books_fetched >= total_available:
             break

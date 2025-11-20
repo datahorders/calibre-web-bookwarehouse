@@ -69,42 +69,6 @@ class MockQuery:
         return self
 
 
-class SeriesQuery:
-    """Query object for Series that fetches from API"""
-    def __init__(self, api_database):
-        self.api_database = api_database
-        self.series_id = None
-
-    def filter(self, *args, **kwargs):
-        # Extract series ID from filter arguments
-        # This is called as: query(Series).filter(Series.id == book_id)
-        log.debug(f"SeriesQuery.filter called with args: {args}")
-        for arg in args:
-            # Try to extract series ID from comparison
-            if hasattr(arg, 'right') and hasattr(arg.right, 'value'):
-                self.series_id = arg.right.value
-                log.debug(f"Extracted series_id: {self.series_id}")
-        return self
-
-    def first(self):
-        """Get first series matching the filter"""
-        if self.series_id:
-            # Fetch series info from API
-            result = self.api_database.backend.get_series_books(self.series_id, page=1, limit=1)
-            if result and result.get('success'):
-                # Create a Series object
-                series_obj = type('Series', (), {
-                    'id': self.series_id,
-                    'name': result.get('series_name', 'Unknown Series'),
-                    'sort': result.get('series_name', 'Unknown Series')
-                })()
-                return series_obj
-        return None
-
-    def all(self):
-        return []
-
-
 class MockSession:
     """Mock session that returns empty queries for CustomColumns and other Calibre tables"""
     def __init__(self, api_database=None):
@@ -112,9 +76,6 @@ class MockSession:
 
     def query(self, model):
         log.debug(f"MockSession.query called for {model}")
-        # Check if this is a Series query and we have an API database
-        if self.api_database and hasattr(model, '__name__') and model.__name__ == 'Series':
-            return SeriesQuery(self.api_database)
         return MockQuery(model)
 
     def add(self, obj):
@@ -146,16 +107,60 @@ class APIBook:
         self.title = api_data.get('title', 'Unknown')
         self.sort = self.title  # For sorting
 
-        # BookWarehouse uses 'author' (string) not 'authors' (array)
-        author_field = api_data.get('author') or api_data.get('authors', ['Unknown'])
-        if isinstance(author_field, str):
-            # Split comma-separated authors
-            authors_list = [a.strip() for a in author_field.split(',')]
-            self.author_sort = author_field
+        # Handle authors - support new object format and legacy formats
+        self.authors = []
+        authors_data = api_data.get('authors')
+
+        if isinstance(authors_data, list) and len(authors_data) > 0:
+            if isinstance(authors_data[0], dict):
+                # New object format: [{id, name, sort, created_at}, ...]
+                author_names = []
+                for author_data in authors_data:
+                    author_obj = type('Author', (), {
+                        'name': author_data.get('name'),
+                        'sort': author_data.get('sort', author_data.get('name')),
+                        'id': author_data.get('id'),
+                        'Books': None  # Will be set after __init__
+                    })()
+                    self.authors.append(author_obj)
+                    author_names.append(author_data.get('name', ''))
+                self.author_sort = ', '.join(author_names)
+            else:
+                # Legacy string array format
+                for idx, author in enumerate(authors_data):
+                    author_obj = type('Author', (), {
+                        'name': author,
+                        'sort': author,
+                        'id': author,  # Use author name as ID for URL routing
+                        'Books': None
+                    })()
+                    self.authors.append(author_obj)
+                self.author_sort = ', '.join(authors_data)
+        elif api_data.get('author'):
+            # Old format: single 'author' string field
+            author_field = api_data.get('author')
+            if isinstance(author_field, str):
+                # Split comma-separated authors
+                authors_list = [a.strip() for a in author_field.split(',')]
+                for author in authors_list:
+                    author_obj = type('Author', (), {
+                        'name': author,
+                        'sort': author,
+                        'id': author,
+                        'Books': None
+                    })()
+                    self.authors.append(author_obj)
+                self.author_sort = author_field
         else:
-            # Legacy array format
-            authors_list = author_field
-            self.author_sort = ', '.join(authors_list)
+            # Fallback: Unknown author
+            author_obj = type('Author', (), {
+                'name': 'Unknown',
+                'sort': 'Unknown',
+                'id': 'Unknown',
+                'Books': None
+            })()
+            self.authors.append(author_obj)
+            self.author_sort = 'Unknown'
 
         # Timestamps - ensure they're datetime objects, not strings
         now = datetime.now(timezone.utc)
@@ -205,26 +210,34 @@ class APIBook:
         self.has_cover = 1 if api_data.get('has_cover') or api_data.get('cover_url') or api_data.get('cover_id') else 0
         self.cover_id = api_data.get('cover_id')
 
+        # New cover fields
+        self.cover_thumbhash = api_data.get('cover_thumbhash')
+        self.cover_original_path = api_data.get('cover_original_path')
+        self.cover_medium_path = api_data.get('cover_medium_path')
+        self.cover_thumbnail_path = api_data.get('cover_thumbnail_path')
+
         # Identifiers
         self.uuid = self.id
         self.isbn = api_data.get('isbn', '')
         self.lccn = ""
         self.flags = 1
 
+        # New enrichment fields
+        self.enriched = api_data.get('enriched', False)
+        self.enriched_at = self._parse_datetime(api_data.get('enriched_at'))
+        self.enrichment_source = api_data.get('enrichment_source')
+
+        # New page count and calibre fields
+        self.page_count = api_data.get('page_count', 0)
+        self.calibre_id = api_data.get('calibre_id')
+        self.calibre_path = api_data.get('calibre_path')
+        self.calibre_enriched = api_data.get('calibre_enriched', False)
+
+        # Other identifiers (JSON field for additional identifiers)
+        self.other_identifiers = api_data.get('other_identifiers', {})
+
         # Store full API data for reference
         self._api_data = api_data
-
-        # Parse authors - create simple Author objects
-        # authors_list was already created above during author_sort setup
-        self.authors = []
-        for idx, author in enumerate(authors_list):
-            author_obj = type('Author', (), {
-                'name': author,
-                'sort': author,
-                'id': author,  # Use author name as ID for URL routing
-                'Books': None  # Will be set after __init__
-            })()
-            self.authors.append(author_obj)
 
         # Parse language - create simple Language objects
         # Convert 2-letter ISO 639-1 codes to 3-letter ISO 639-2 codes
@@ -286,10 +299,10 @@ class APIBook:
             self.comments = []
 
         # Parse tags and genres from API
-        # BookWarehouse API returns both 'tags' and 'genres' arrays when fetching individual books
+        # BookWarehouse API returns both 'tags' and 'genres' arrays
         self.tags = []
 
-        # Add genres from 'genres' array (returned by /books/{id} endpoint)
+        # Add genres from 'genres' array (with slug)
         genres = api_data.get('genres', [])
         for genre in genres:
             if isinstance(genre, dict):
@@ -310,7 +323,7 @@ class APIBook:
                 })()
                 self.tags.append(tag_obj)
 
-        # Add tags from 'tags' array (returned by /books/{id} endpoint)
+        # Add tags from 'tags' array (without slug)
         tags = api_data.get('tags', [])
         for tag in tags:
             if isinstance(tag, dict):
@@ -320,6 +333,7 @@ class APIBook:
                 tag_name = str(tag)
                 tag_id = len(self.tags) + 1
 
+            # Only add if not duplicate
             if tag_name and not any(t.name == tag_name for t in self.tags):
                 tag_obj = type('Tags', (), {
                     'id': tag_id,
@@ -402,19 +416,33 @@ class APIBook:
             self.identifiers.append(APIIdentifier(identifier_id, 'asin', asin_val, self.id, asin_url))
             identifier_id += 1
 
-        # Check for identifiers object (future-proofing if API adds this)
-        identifiers_data = api_data.get('identifiers', {})
+        # Handle other_identifiers JSON field for additional identifiers
+        other_ids = api_data.get('other_identifiers', {})
+        if isinstance(other_ids, dict):
+            for id_type, id_val in other_ids.items():
+                if id_val and id_type.lower() not in ['isbn', 'isbn13', 'isbn10', 'asin']:
+                    id_url = make_identifier_url(id_type, id_val)
+                    self.identifiers.append(APIIdentifier(identifier_id, id_type, id_val, self.id, id_url))
+                    identifier_id += 1
 
-        # Add other common identifiers if present in identifiers object
+        # Check for legacy identifiers object (backward compatibility)
+        identifiers_data = api_data.get('identifiers', {})
         for id_type in ['google', 'goodreads', 'kobo']:
             if identifiers_data.get(id_type):
                 id_val = identifiers_data[id_type]
-                id_url = make_identifier_url(id_type, id_val)
-                self.identifiers.append(APIIdentifier(identifier_id, id_type, id_val, self.id, id_url))
-                identifier_id += 1
+                # Check if not already added from other_identifiers
+                if not any(ident.type == id_type and ident.val == id_val for ident in self.identifiers):
+                    id_url = make_identifier_url(id_type, id_val)
+                    self.identifiers.append(APIIdentifier(identifier_id, id_type, id_val, self.id, id_url))
+                    identifier_id += 1
 
-        # Ratings - leave empty for now (API doesn't provide ratings)
+        # Ratings - API uses 0-10 scale, convert to 0-5 for Calibre-Web compatibility
         self.ratings = []
+        rating_value = api_data.get('rating', 0)
+        if rating_value:
+            # Convert 0-10 to 0-5 scale
+            calibre_rating = int(rating_value / 2)
+            self.ratings = [type('Rating', (), {'rating': calibre_rating})()]
 
         # Parse series - BookWarehouse uses series_name, fallback to array format
         self.series = []
@@ -601,15 +629,15 @@ class APIDatabase:
 
         books = [APIBook(book_data) for book_data in result.get('books', [])]
 
-        # BookWarehouse uses nested pagination object, fallback to flat structure
+        # BookWarehouse uses nested pagination object with total_items
         if 'pagination' in result:
-            total = result['pagination'].get('total', 0)
+            total = result['pagination'].get('total_items', result['pagination'].get('total', 0))
         else:
             total = result.get('total', 0)
 
         return books, total, result
 
-    def get_book_list(self, offset=None, limit=None, order=None, sort_param=None):
+    def get_book_list(self, offset=None, limit=None, order=None, sort_param=None, series=None):
         """
         Get paginated book list
 
@@ -618,6 +646,7 @@ class APIDatabase:
             limit: Results per page
             order: Sort order (SQLAlchemy order objects)
             sort_param: Direct sort parameter string (new, abc, etc.)
+            series: Series name to filter by
 
         Returns:
             Tuple of (results, count, pagination_info)
@@ -712,17 +741,17 @@ class APIDatabase:
                 except Exception as e:
                     log.error(f"Error parsing order: {e}", exc_info=True)
 
-        log.debug(f"Fetching book list, page {page}, limit {page_size}, sort_by={sort_by}, sort_order={sort_order}")
-        result = self.backend.list_books(page=page, limit=page_size, sort_by=sort_by, sort_order=sort_order)
+        log.debug(f"Fetching book list, page {page}, limit {page_size}, sort_by={sort_by}, sort_order={sort_order}, series={series}")
+        result = self.backend.list_books(page=page, limit=page_size, sort_by=sort_by, sort_order=sort_order, series=series)
 
         if not result or not result.get('success'):
             return [], 0, {}
 
         books = [APIBook(book_data) for book_data in result.get('books', [])]
 
-        # BookWarehouse uses nested pagination object, fallback to flat structure
+        # BookWarehouse uses nested pagination object with total_items
         if 'pagination' in result:
-            total = result['pagination'].get('total', 0)
+            total = result['pagination'].get('total_items', result['pagination'].get('total', 0))
         else:
             total = result.get('total', 0)
 
@@ -844,14 +873,23 @@ class APIDatabase:
             log.error(f"Failed to get cache stats: {str(e)}")
             return {'error': str(e)}
 
-    def common_filters(self, allow_show_archived=False):
-        """Return a dummy filter (API backend handles filtering server-side)"""
-        return True
+    def common_filters(self, allow_show_archived=False, return_all_languages=False):
+        """
+        Get common filters (compatible with db.py interface)
 
-    @property
-    def session(self):
-        """Return mock session for compatibility with Calibre DB queries"""
-        return self._mock_session
+        For API backend, filters are handled differently.
+        This returns a simple true() expression for compatibility.
+
+        Args:
+            allow_show_archived: Whether to show archived books
+            return_all_languages: Whether to return all languages
+
+        Returns:
+            SQLAlchemy true() expression
+        """
+        from sqlalchemy import true
+        log.debug("common_filters called - returning true() for API backend")
+        return true()
 
     def get_book_read_archived(self, book_id, config_read_column, allow_show_archived=False):
         """
@@ -927,24 +965,6 @@ class APIDatabase:
         """
         log.debug("generate_linked_query called - returning MockQuery for API backend")
         return MockQuery(database)
-
-    def common_filters(self, allow_show_archived=False, return_all_languages=False):
-        """
-        Get common filters (compatible with db.py interface)
-
-        For API backend, filters are handled differently.
-        This returns a simple true() expression for compatibility.
-
-        Args:
-            allow_show_archived: Whether to show archived books
-            return_all_languages: Whether to return all languages
-
-        Returns:
-            SQLAlchemy true() expression
-        """
-        from sqlalchemy import true
-        log.debug("common_filters called - returning true() for API backend")
-        return true()
 
     def order_authors(self, entries, list_return=False, combined=False):
         """Order authors - already ordered in APIBook"""
@@ -1046,64 +1066,26 @@ class APIDatabase:
         if not pagesize:
             pagesize = 20  # Default page size
 
-        # Check if series_id or sort_param is passed in kwargs (for API backend)
-        series_id = kwargs.get('series_id')
+        # Check if series_name or sort_param is passed in kwargs (for API backend)
+        series_name = kwargs.get('series_name')
         sort_param = kwargs.get('sort_param')
 
-        # If not in kwargs, try to extract from filter
-        if not series_id and db_filter is not None:
-            log.debug(f"fill_indexpage: db_filter type: {type(db_filter)}")
+        # Use the get_book_list method with series parameter if provided
+        books, total, result = self.get_book_list(
+            offset=(page - 1) * pagesize if page > 1 else 0,
+            limit=pagesize,
+            order=order,
+            sort_param=sort_param,
+            series=series_name
+        )
 
-            # Try to extract series ID from filter
-            # Filter format: db.Books.series.any(db.Series.id == book_id)
-            # The filter is an Any object with an element attribute
-            try:
-                if hasattr(db_filter, 'element'):
-                    element = db_filter.element
-                    log.debug(f"Element type: {type(element)}")
-                    # element is a BinaryExpression (Series.id == book_id)
-                    if hasattr(element, 'right'):
-                        right_val = element.right
-                        log.debug(f"Right type: {type(right_val)}, value: {right_val}")
-                        # right is a BindParameter with value
-                        if hasattr(right_val, 'value'):
-                            series_id = right_val.value
-                        elif hasattr(right_val, 'effective_value'):
-                            series_id = right_val.effective_value
-                        log.debug(f"Extracted series_id: {series_id}")
-            except Exception as e:
-                log.debug(f"Error extracting series_id from filter: {e}")
-
-        if series_id:
-            # Fetch books in this series from API
-            result = self.backend.get_series_books(series_id, page=page, limit=pagesize)
-            if result and result.get('success'):
-                books_data = result.get('books', [])
-                books = []
-                for book_data in books_data:
-                    # Cache each book for faster detail view loading
-                    self._cache_book(book_data)
-                    books.append(APIBook(book_data))
-                total = result.get('book_count', 0)
-            else:
-                books = []
-                total = 0
-        else:
-            # Use the get_book_list method for general listing
-            books, total, result = self.get_book_list(
-                offset=(page - 1) * pagesize if page > 1 else 0,
-                limit=pagesize,
-                order=order,
-                sort_param=sort_param
-            )
-
-            # Cache books from list for faster detail view loading
-            if result and result.get('success'):
-                for book in books:
-                    # Books from get_book_list are already APIBook objects
-                    # Re-cache from their internal _api_data
-                    if hasattr(book, '_api_data'):
-                        self._cache_book(book._api_data)
+        # Cache books from list for faster detail view loading
+        if result and result.get('success'):
+            for book in books:
+                # Books from get_book_list are already APIBook objects
+                # Re-cache from their internal _api_data
+                if hasattr(book, '_api_data'):
+                    self._cache_book(book._api_data)
 
         # Use Calibre-Web's Pagination class
         from .pagination import Pagination
@@ -1113,3 +1095,28 @@ class APIDatabase:
         random_books = []
 
         return books, random_books, pagination
+
+    def enrich_book(self, book_id):
+        """
+        Enrich a book's metadata
+
+        Args:
+            book_id: Book UUID
+
+        Returns:
+            Result from backend
+        """
+        return self.backend.enrich_book(book_id)
+
+    def get_metadata_sources(self, book_id, sources=None):
+        """
+        Get metadata from external sources
+
+        Args:
+            book_id: Book UUID
+            sources: Optional list of sources to query
+
+        Returns:
+            Result from backend
+        """
+        return self.backend.get_metadata_sources(book_id, sources)

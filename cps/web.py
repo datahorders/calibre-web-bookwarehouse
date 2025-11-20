@@ -777,21 +777,21 @@ def render_category_books(page, book_id, order):
         if book_id == '-1':
             abort(404)  # API doesn't support "none" category filter
 
-        # Get the category name by searching the categories list
-        category_name = _("Unknown Category")
-        categories_result = calibre_db.backend.list_categories(page=1, limit=100)
-        if categories_result.get('success'):
-            for cat in categories_result.get('categories', []):
-                if str(cat.get('id')) == str(book_id):
-                    category_name = cat.get('name', category_name)
+        # Get the genre name by searching the genres list
+        genre_name = _("Unknown Category")
+        genres_result = calibre_db.backend.list_genres()
+        if genres_result.get('success'):
+            for genre in genres_result.get('genres', []):
+                if str(genre.get('id')) == str(book_id):
+                    genre_name = genre.get('name', genre_name)
                     break
 
-        # Fetch books from API filtered by category
+        # Fetch books from API filtered by genre
         page_size = config.config_books_per_page or 20
         result = calibre_db.backend.list_books(
             page=page,
             limit=page_size,
-            category=book_id
+            genre=book_id
         )
 
         if result and result.get('success'):
@@ -803,7 +803,7 @@ def render_category_books(page, book_id, order):
 
             return render_title_template('index.html', random=random, entries=books,
                                         pagination=pagination, id=book_id,
-                                        title=_("Category: %(name)s", name=category_name),
+                                        title=_("Category: %(name)s", name=genre_name),
                                         page="category", order=order[1])
         else:
             abort(404)
@@ -1592,22 +1592,40 @@ def category_list():
 
             # Only load data if a letter is selected
             if letter:
-                # Fetch categories from API filtered by letter
-                result = calibre_db.backend.list_categories(page=page, limit=per_page, letter=letter)
+                # Fetch all genres from API (no letter filter support)
+                result = calibre_db.backend.list_genres()
 
                 if result.get('success'):
-                    categories_data = result.get('categories', [])
-                    total = result.get('total', 0)
+                    genres_data = result.get('genres', [])
+
+                    # Filter genres by first letter client-side
+                    filtered_genres = []
+                    for genre in genres_data:
+                        name = genre.get('name', '')
+                        if name:
+                            first_char = name[0].upper()
+                            if letter == '#':
+                                # Match non-alphabetic characters
+                                if not first_char.isalpha():
+                                    filtered_genres.append(genre)
+                            elif first_char == letter:
+                                filtered_genres.append(genre)
+
+                    # Apply pagination after filtering
+                    total = len(filtered_genres)
+                    start_idx = (page - 1) * per_page
+                    end_idx = start_idx + per_page
+                    paginated_genres = filtered_genres[start_idx:end_idx]
 
                     # Transform API data to match template expectations
                     entries = []
-                    for cat in categories_data:
+                    for genre in paginated_genres:
                         # Create mock Category object with count
                         cat_obj = type('Category', (), {
-                            'id': cat.get('id'),
-                            'name': cat.get('name', 'Unknown')
+                            'id': genre.get('id'),
+                            'name': genre.get('name', 'Unknown')
                         })()
-                        count = cat.get('book_count', 0)
+                        count = genre.get('book_count', 0)
                         entries.append([cat_obj, count])
 
                     # Create pagination object
