@@ -10,7 +10,7 @@ variables:
   DOCKER_DRIVER: overlay2
   DOCKER_TLS_CERTDIR: "/certs"
 
-# Build and push Docker image
+# Build and push Docker image (multi-architecture)
 build:
   stage: build
   image: docker:24-cli
@@ -19,20 +19,29 @@ build:
   before_script:
     # Login to GitLab Container Registry
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+    # Set up QEMU for multi-arch builds
+    - docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+    # Set up Docker Buildx
+    - docker buildx create --name multiarch-builder --driver docker-container --use
+    - docker buildx inspect --bootstrap
   script:
-    # Build the Docker image
-    - docker build -t $IMAGE_TAG:$CI_COMMIT_SHA .
-    - docker build -t $IMAGE_TAG:$CI_COMMIT_REF_NAME .
-
-    # Push images to registry
-    - docker push $IMAGE_TAG:$CI_COMMIT_SHA
-    - docker push $IMAGE_TAG:$CI_COMMIT_REF_NAME
+    # Build and push multi-arch images (amd64 and arm64)
+    - |
+      docker buildx build \
+        --platform linux/amd64,linux/arm64 \
+        --tag $IMAGE_TAG:$CI_COMMIT_SHA \
+        --tag $IMAGE_TAG:$CI_COMMIT_REF_NAME \
+        --push \
+        .
 
     # Tag and push 'latest' for master/main branch
     - |
       if [[ "$CI_COMMIT_REF_NAME" == "master" ]] || [[ "$CI_COMMIT_REF_NAME" == "main" ]]; then
-        docker tag $IMAGE_TAG:$CI_COMMIT_SHA $IMAGE_TAG:latest
-        docker push $IMAGE_TAG:latest
+        docker buildx build \
+          --platform linux/amd64,linux/arm64 \
+          --tag $IMAGE_TAG:latest \
+          --push \
+          .
       fi
   rules:
     # Run on all branches and tags
