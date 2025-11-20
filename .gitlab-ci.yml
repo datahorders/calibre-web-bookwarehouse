@@ -51,14 +51,34 @@ test:
     # Pull the image that was just built
     - docker pull $IMAGE_TAG:$CI_COMMIT_SHA
 
-    # Run container in background
-    - docker run -d --name calibre-web-test -p 8083:8083 $IMAGE_TAG:$CI_COMMIT_SHA
+    # Run container in background with config volume
+    - mkdir -p /tmp/calibre-config
+    - docker run -d --name calibre-web-test -p 8083:8083 -v /tmp/calibre-config:/config $IMAGE_TAG:$CI_COMMIT_SHA
 
-    # Wait for service to be ready
-    - sleep 20
+    # Wait for service to start with retry loop
+    - |
+      echo "Waiting for Calibre-Web to start..."
+      for i in $(seq 1 30); do
+        if docker exec calibre-web-test python -c "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()" 2>/dev/null; then
+          echo "Service is ready!"
+          break
+        fi
+        if [ $i -eq 30 ]; then
+          echo "Service failed to start after 60 seconds"
+          echo "Container logs:"
+          docker logs calibre-web-test
+          exit 1
+        fi
+        echo "Attempt $i/30 - waiting..."
+        sleep 2
+      done
 
-    # Test if the service is responding
-    - docker exec calibre-web-test python -c "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()"
+    # Run Python syntax checks
+    - echo "Running syntax checks..."
+    - docker exec calibre-web-test python -m py_compile /app/cps/storage/api_backend.py
+    - docker exec calibre-web-test python -m py_compile /app/cps/api_db.py
+    - docker exec calibre-web-test python -m py_compile /app/cps/api_aggregation.py
+    - echo "Syntax checks passed!"
 
     # Clean up
     - docker stop calibre-web-test
