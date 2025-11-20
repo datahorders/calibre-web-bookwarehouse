@@ -69,6 +69,12 @@
               <i class="bi bi-info-circle"></i> {{_('View')}}
             </button>
 
+            {% if req.monitoring_id and req.status in ['pending', 'downloading'] %}
+            <button class="btn btn-xs btn-primary check-status-btn" data-request-id="{{ req.id }}">
+              <i class="bi bi-arrow-clockwise"></i> {{_('Check Status')}}
+            </button>
+            {% endif %}
+
             {% if req.book_id %}
             <a href="{{ url_for('web.show_book', book_id=req.book_id) }}" class="btn btn-xs btn-success">
               <i class="bi bi-book"></i> {{_('Open Book')}}
@@ -128,7 +134,14 @@
 
                   {% if req.monitoring_id %}
                   <dt>{{_('Monitoring ID')}}:</dt>
-                  <dd><code>{{ req.monitoring_id }}</code></dd>
+                  <dd>
+                    <code>{{ req.monitoring_id }}</code>
+                    {% if req.status in ['pending', 'downloading'] %}
+                    <button class="btn btn-xs btn-primary check-status-btn" data-request-id="{{ req.id }}" style="margin-left: 10px;">
+                      <i class="bi bi-arrow-clockwise"></i> {{_('Refresh Status')}}
+                    </button>
+                    {% endif %}
+                  </dd>
                   {% endif %}
 
                   {% if req.book_id %}
@@ -250,6 +263,112 @@ $(document).ready(function() {
       });
     }
   });
+
+  // Handle check status button click
+  $('.check-status-btn').on('click', function() {
+    const requestId = $(this).data('request-id');
+    const $btn = $(this);
+    const originalHtml = $btn.html();
+
+    // Show loading state
+    $btn.prop('disabled', true).html('<i class="bi bi-arrow-clockwise bi-refresh-animate"></i> {{_("Checking...")}}');
+
+    // Check status
+    $.ajax({
+      url: '{{ url_for("requests.check_status", request_id=0) }}'.replace('/0', '/' + requestId),
+      type: 'GET',
+      success: function(response) {
+        $btn.prop('disabled', false).html(originalHtml);
+
+        if (response.success) {
+          // Show status in alert
+          const status = response.status || response.local_status;
+          const monData = response.monitoring_data || {};
+
+          let message = '{{_("Current Status")}}: ' + status.toUpperCase();
+
+          if (monData.last_search_at) {
+            message += '\n{{_("Last Search")}}: ' + monData.last_search_at;
+          }
+          if (monData.error_message) {
+            message += '\n{{_("Error")}}: ' + monData.error_message;
+          }
+
+          alert(message);
+
+          // Reload page if status changed to completed or failed
+          if (status === 'completed' || status === 'failed') {
+            setTimeout(function() {
+              location.reload();
+            }, 1000);
+          }
+        } else {
+          // Log debug info if available
+          if (response.debug_info) {
+            console.error('API Debug Info:', response.debug_info);
+          }
+          if (response.debug_response) {
+            console.error('API Debug Response:', response.debug_response);
+          }
+          alert('{{_("Error")}}: ' + response.error + '\n\nCheck browser console for details.');
+        }
+      },
+      error: function(xhr) {
+        $btn.prop('disabled', false).html(originalHtml);
+        let errorMsg = '{{_("Failed to check status")}}';
+        if (xhr.responseJSON && xhr.responseJSON.error) {
+          errorMsg = xhr.responseJSON.error;
+        }
+        alert('{{_("Error")}}: ' + errorMsg);
+      }
+    });
+  });
+
+  // Auto-refresh pending/downloading requests every 30 seconds
+  let autoRefreshEnabled = true;
+
+  function autoRefreshStatuses() {
+    if (!autoRefreshEnabled) return;
+
+    // Find all pending/downloading requests
+    $('.check-status-btn').each(function() {
+      const $btn = $(this);
+      if (!$btn.prop('disabled')) {
+        const requestId = $btn.data('request-id');
+
+        // Silently check status
+        $.ajax({
+          url: '{{ url_for("requests.check_status", request_id=0) }}'.replace('/0', '/' + requestId),
+          type: 'GET',
+          success: function(response) {
+            if (response.success) {
+              const status = response.status || response.local_status;
+
+              // Reload page if status changed to completed or failed
+              if (status === 'completed' || status === 'failed') {
+                location.reload();
+              }
+            }
+          }
+        });
+      }
+    });
+  }
+
+  // Start auto-refresh if there are pending/downloading requests
+  if ($('.check-status-btn').length > 0) {
+    console.log('Auto-refresh enabled for pending/downloading requests');
+    setInterval(autoRefreshStatuses, 30000); // Every 30 seconds
+  }
 });
 </script>
+<style>
+.bi-refresh-animate {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+</style>
 {% endblock %}

@@ -394,6 +394,119 @@ def my_requests():
                                 requests=user_requests)
 
 
+@requests_bp.route("/check-status/<int:request_id>", methods=['GET'])
+@user_login_required
+def check_status(request_id):
+    """Check the current status of a book request from the monitoring API"""
+    if not config.config_use_api_backend:
+        return jsonify({'success': False, 'error': _("Book request feature requires API backend to be enabled")}), 400
+
+    # Get the request
+    book_request = ub.session.query(ub.BookRequest).filter_by(id=request_id).first()
+
+    if not book_request:
+        return jsonify({'success': False, 'error': _("Request not found")}), 404
+
+    # Check permissions: user can only check their own requests
+    if book_request.user_id != current_user.id and not current_user.role_admin():
+        return jsonify({'success': False, 'error': _("You don't have permission to view this request")}), 403
+
+    if not book_request.monitoring_id:
+        return jsonify({'success': False, 'error': _("No monitoring ID available")}), 400
+
+    try:
+        # Check if API backend is available
+        if not hasattr(calibre_db, 'backend') or calibre_db.backend is None:
+            log.error("API backend is not initialized")
+            return jsonify({
+                'success': False,
+                'error': _("API backend is not properly configured")
+            }), 500
+
+        # Query the monitoring API
+        log.info(f"Checking status for request {request_id}, monitoring_id: {book_request.monitoring_id}")
+        result = calibre_db.backend.get_monitoring(book_request.monitoring_id)
+        log.info(f"API result: {result}")
+
+        if result is None:
+            # API call failed (network error, 404, etc.)
+            log.error(f"API returned None - likely network error or monitoring ID not found")
+            return jsonify({
+                'success': False,
+                'error': _("Could not connect to monitoring API. The request may not exist or the API is unavailable.")
+            }), 500
+
+        # Log the full response for debugging
+        try:
+            log.info(f"Full API response: {str(result)}")
+        except:
+            log.info(f"API response (could not stringify)")
+
+        # Check if API returned an error
+        if not result.get('success', False):
+            error_msg = result.get('error', result.get('message', 'Unknown error'))
+            log.error(f"API returned error. Success field: {result.get('success')}, Error: {error_msg}")
+
+            try:
+                log.error(f"Full response keys: {list(result.keys())}")
+            except:
+                pass
+
+            # Return the full result for debugging
+            return jsonify({
+                'success': False,
+                'error': f"{_('API Error')}: {error_msg}",
+                'debug_info': {
+                    'has_success_field': 'success' in result,
+                    'success_value': result.get('success'),
+                    'has_error_field': 'error' in result,
+                    'has_message_field': 'message' in result,
+                    'keys': list(result.keys()) if isinstance(result, dict) else str(type(result))
+                }
+            }), 500
+
+        # Success - extract monitoring data
+        monitoring_data = result.get('request', {})
+        api_status = monitoring_data.get('status', 'unknown')
+
+        log.info(f"API status: {api_status}, monitoring data: {monitoring_data}")
+
+        # Update local status if it changed
+        status_map = {
+            'pending': 'pending',
+            'searching': 'downloading',
+            'downloading': 'downloading',
+            'completed': 'completed',
+            'failed': 'failed'
+        }
+
+        new_status = status_map.get(api_status, book_request.status)
+
+        if new_status != book_request.status:
+            log.info(f"Status changed from {book_request.status} to {new_status}")
+            book_request.status = new_status
+            book_request.updated_at = datetime.now(timezone.utc)
+
+            # If completed, check if book was added to library
+            if new_status == 'completed':
+                book_request.book_id = monitoring_data.get('book_id')
+
+            ub.session.commit()
+
+        return jsonify({
+            'success': True,
+            'status': api_status,
+            'local_status': book_request.status,
+            'monitoring_data': monitoring_data
+        })
+
+    except Exception as e:
+        log.error(f"Error checking status for request {request_id}: {e}")
+        import traceback
+        log.error(traceback.format_exc())
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
 @requests_bp.route("/delete-request/<int:request_id>", methods=['POST'])
 @user_login_required
 def delete_request(request_id):

@@ -16,7 +16,8 @@
   --color-background: #fafafa;
   --color-surface: #ffffff;
   --color-surface-variant: #f5f5f5;
-  --color-surface-hover: #f8f9fa;
+  --color-surface-alt: #f8f9fa;
+  --color-surface-hover: #f0f0f0;
 
   /* Text Colors - Light Theme */
   --color-text-primary: #212529;
@@ -26,6 +27,7 @@
 
   /* Border & Divider Colors - Light Theme */
   --color-border: #dee2e6;
+  --color-border-hover: #adb5bd;
   --color-divider: #e9ecef;
   --color-outline: #ced4da;
 
@@ -33,7 +35,9 @@
   --color-primary: #0d6efd;
   --color-primary-hover: #0b5ed7;
   --color-success: #198754;
+  --color-success-bg: #d1e7dd;
   --color-info: #0dcaf0;
+  --color-info-bg: #cff4fc;
   --color-warning: #ffc107;
   --color-danger: #dc3545;
 
@@ -83,6 +87,7 @@
   --color-background: #0d1117;
   --color-surface: #161b22;
   --color-surface-variant: #21262d;
+  --color-surface-alt: #1c2128;
   --color-surface-hover: #30363d;
 
   /* Text Colors - Dark Theme */
@@ -93,6 +98,7 @@
 
   /* Border & Divider Colors - Dark Theme */
   --color-border: #30363d;
+  --color-border-hover: #8b949e;
   --color-divider: #21262d;
   --color-outline: #6e7681;
 
@@ -100,7 +106,9 @@
   --color-primary: #539bf5;
   --color-primary-hover: #6cb6ff;
   --color-success: #3fb950;
+  --color-success-bg: #1a472a;
   --color-info: #58a6ff;
+  --color-info-bg: #1c3d5a;
   --color-warning: #d29922;
   --color-danger: #f85149;
 
@@ -1099,6 +1107,112 @@ body > div.container-fluid > div.row-fluid > div.col-sm-2,
 .btn-toolbar .btn-group .btn {
   padding: 0.375rem 0.75rem;
   font-size: 0.875rem;
+}
+
+/* Button colors - dark mode support */
+.btn-default {
+  background-color: var(--color-surface-variant) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-primary) !important;
+  transition: var(--transition-fast);
+}
+
+.btn-default:hover,
+.btn-default:focus {
+  background-color: var(--color-surface-hover) !important;
+  border-color: var(--color-border-hover) !important;
+  color: var(--color-text-primary) !important;
+}
+
+.btn-default:active,
+.btn-default.active {
+  background-color: var(--color-surface-hover) !important;
+  border-color: var(--color-border) !important;
+}
+
+/* ====================================
+   6.5. FORM CONTROLS - DARK MODE
+   ==================================== */
+
+/* Form controls */
+.form-control {
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-primary) !important;
+  border-color: var(--color-border) !important;
+  transition: var(--transition-fast);
+}
+
+.form-control:focus {
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-primary) !important;
+  border-color: var(--color-primary) !important;
+  box-shadow: 0 0 0 0.2rem rgba(var(--color-primary-rgb, 13, 110, 253), 0.25);
+}
+
+.form-control::placeholder {
+  color: var(--color-text-tertiary) !important;
+  opacity: 1;
+}
+
+.form-control:disabled,
+.form-control[readonly] {
+  background-color: var(--color-surface-variant) !important;
+  color: var(--color-text-secondary) !important;
+  opacity: 0.7;
+}
+
+/* Form labels */
+label,
+.control-label,
+.form-group label {
+  color: var(--color-text-primary) !important;
+  transition: var(--transition-theme);
+}
+
+/* Help text and muted text */
+.help-block,
+.text-muted {
+  color: var(--color-text-secondary) !important;
+}
+
+/* Input groups */
+.input-group-btn .btn {
+  border-color: var(--color-border) !important;
+}
+
+/* Panels (Bootstrap 3) */
+.panel {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  transition: var(--transition-theme);
+}
+
+.panel-default {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.panel-heading {
+  background-color: var(--color-surface-alt) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-primary) !important;
+  transition: var(--transition-theme);
+}
+
+.panel-body {
+  background-color: var(--color-surface) !important;
+  color: var(--color-text-primary) !important;
+  transition: var(--transition-theme);
+}
+
+.panel-title {
+  color: var(--color-text-primary) !important;
+}
+
+.panel-footer {
+  background-color: var(--color-surface-alt) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text-secondary) !important;
 }
 
 /* ====================================
