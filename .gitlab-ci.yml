@@ -51,6 +51,9 @@ test:
     # Pull the image that was just built
     - docker pull $IMAGE_TAG:$CI_COMMIT_SHA
 
+    # Clean up any leftover containers from previous runs
+    - docker rm -f calibre-web-test 2>/dev/null || true
+
     # Run container in background with config volume
     - mkdir -p /tmp/calibre-config
     - docker run -d --name calibre-web-test -p 8083:8083 -v /tmp/calibre-config:/config $IMAGE_TAG:$CI_COMMIT_SHA
