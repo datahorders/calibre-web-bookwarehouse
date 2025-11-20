@@ -15,10 +15,6 @@ Calibre-Web is a web app that offers a clean and intuitive interface for browsin
 4. [Storage Backends](#storage-backends)
 5. [Configuration](#configuration)
 6. [Development](#development)
-7. [Troubleshooting](#troubleshooting)
-8. [Contributor Recognition](#contributor-recognition)
-9. [Contact](#contact)
-10. [Contributing to Calibre-Web](#contributing-to-calibre-web)
 
 </details>
 
@@ -191,75 +187,3 @@ This will build the image from the local Dockerfile and start the development co
 
 - See [CALIBRE_WEB_INTEGRATION.md](CALIBRE_WEB_INTEGRATION.md) for storage backend integration details
 - See [CONFIGURATION_SYSTEM_SUMMARY.md](CONFIGURATION_SYSTEM_SUMMARY.md) for configuration system architecture
-
-## Troubleshooting
-
-### Common Issues
-
-**Container won't start:**
-- Check container logs: `docker compose logs calibre-web`
-- Verify the config volume is writable
-- Ensure port 8083 is not in use
-
-**eBooks fail to load:**
-- Verify that the `Location of Calibre database` is correctly set
-- Check that the database file (`metadata.db`) is accessible and not corrupted
-- Ensure file permissions allow read access to the library directory
-
-**Cover images not displaying:**
-- Check file permissions on the config directory
-- Clear browser cache
-
-**Performance issues:**
-- Consider using Redis caching for the BookWarehouse API backend
-- Increase allocated resources (CPU/RAM) for your deployment
-- Clear browser cache regularly
-
-### Storage Backend Issues
-
-**BookWarehouse API backend not working:**
-- Verify API endpoint is accessible from the container
-- Check API configuration in admin settings
-- Review container logs for connection errors
-- Ensure network connectivity to the API endpoint
-
-**Calibre database compatibility:**
-- Ensure the database was created with Calibre 2.85 or newer
-- Back up your database before making changes
-- Refer to the [Calibre documentation](https://manual.calibre-ebook.com/) for database maintenance
-
-### Support Resources
-
-- [Discord community](https://discord.gg/h2VsJ2NEfB)
-- [GitHub Issues](https://github.com/janeczku/calibre-web/issues)
-- [Wiki documentation](https://github.com/janeczku/calibre-web/wiki)
-
-## Contributor Recognition
-
-We would like to thank all the [contributors](https://github.com/janeczku/calibre-web/graphs/contributors) and maintainers of Calibre-Web for their valuable input and dedication to the project. Your contributions are greatly appreciated.
-
-## Contact
-
-Join us on [Discord](https://discord.gg/h2VsJ2NEfB)
-
-For more information, How To's, and FAQs, please visit the [Wiki](https://github.com/janeczku/calibre-web/wiki)
-
-## Contributing to Calibre-Web
-
-To contribute, please check our [Contributing Guidelines](https://github.com/janeczku/calibre-web/blob/master/CONTRIBUTING.md). We welcome issues, feature requests, and pull requests from the community.
-
-### Reporting Bugs
-
-If you encounter bugs or issues, please report them in the [issues section](https://github.com/janeczku/calibre-web/issues) of the repository. Be sure to include:
-- Detailed description of the issue
-- Steps to reproduce
-- Your environment (deployment method, Docker version)
-- Container logs or error messages
-
-### Feature Requests
-
-We welcome suggestions for new features. Please create a new issue in the repository to discuss your ideas. Include use cases and potential implementation details if possible.
-
----
-
-Thank you for using Calibre-Web! We hope you enjoy managing your eBook library with our tool.
