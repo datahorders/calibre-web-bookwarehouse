@@ -437,37 +437,22 @@ def check_status(request_id):
             }), 500
 
         # Log the full response for debugging
-        try:
-            log.info(f"Full API response: {str(result)}")
-        except:
-            log.info(f"API response (could not stringify)")
+        log.info(f"API response received: {str(result)[:200]}...")
 
-        # Check if API returned an error
-        if not result.get('success', False):
-            error_msg = result.get('error', result.get('message', 'Unknown error'))
-            log.error(f"API returned error. Success field: {result.get('success')}, Error: {error_msg}")
-
-            try:
-                log.error(f"Full response keys: {list(result.keys())}")
-            except:
-                pass
-
-            # Return the full result for debugging
+        # The API returns the monitoring data directly (not wrapped in {success, request})
+        # Response format: {"id": "...", "status": "...", "book_id": ..., ...}
+        if isinstance(result, dict) and 'id' in result:
+            # This is the actual monitoring data
+            monitoring_data = result
+            api_status = monitoring_data.get('status', 'unknown')
+        else:
+            # Unexpected format
+            log.error(f"Unexpected API response format: {result}")
             return jsonify({
                 'success': False,
-                'error': f"{_('API Error')}: {error_msg}",
-                'debug_info': {
-                    'has_success_field': 'success' in result,
-                    'success_value': result.get('success'),
-                    'has_error_field': 'error' in result,
-                    'has_message_field': 'message' in result,
-                    'keys': list(result.keys()) if isinstance(result, dict) else str(type(result))
-                }
+                'error': _("Unexpected API response format"),
+                'debug_info': str(result)[:500]
             }), 500
-
-        # Success - extract monitoring data
-        monitoring_data = result.get('request', {})
-        api_status = monitoring_data.get('status', 'unknown')
 
         log.info(f"API status: {api_status}, monitoring data: {monitoring_data}")
 

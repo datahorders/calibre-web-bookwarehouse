@@ -69,7 +69,7 @@
               <i class="bi bi-info-circle"></i> {{_('View')}}
             </button>
 
-            {% if req.monitoring_id and req.status in ['pending', 'downloading'] %}
+            {% if req.monitoring_id %}
             <button class="btn btn-xs btn-primary check-status-btn" data-request-id="{{ req.id }}">
               <i class="bi bi-arrow-clockwise"></i> {{_('Check Status')}}
             </button>
@@ -136,11 +136,9 @@
                   <dt>{{_('Monitoring ID')}}:</dt>
                   <dd>
                     <code>{{ req.monitoring_id }}</code>
-                    {% if req.status in ['pending', 'downloading'] %}
                     <button class="btn btn-xs btn-primary check-status-btn" data-request-id="{{ req.id }}" style="margin-left: 10px;">
                       <i class="bi bi-arrow-clockwise"></i> {{_('Refresh Status')}}
                     </button>
-                    {% endif %}
                   </dd>
                   {% endif %}
 
@@ -295,13 +293,6 @@ $(document).ready(function() {
           }
 
           alert(message);
-
-          // Reload page if status changed to completed or failed
-          if (status === 'completed' || status === 'failed') {
-            setTimeout(function() {
-              location.reload();
-            }, 1000);
-          }
         } else {
           // Log debug info if available
           if (response.debug_info) {
@@ -324,42 +315,8 @@ $(document).ready(function() {
     });
   });
 
-  // Auto-refresh pending/downloading requests every 30 seconds
-  let autoRefreshEnabled = true;
-
-  function autoRefreshStatuses() {
-    if (!autoRefreshEnabled) return;
-
-    // Find all pending/downloading requests
-    $('.check-status-btn').each(function() {
-      const $btn = $(this);
-      if (!$btn.prop('disabled')) {
-        const requestId = $btn.data('request-id');
-
-        // Silently check status
-        $.ajax({
-          url: '{{ url_for("requests.check_status", request_id=0) }}'.replace('/0', '/' + requestId),
-          type: 'GET',
-          success: function(response) {
-            if (response.success) {
-              const status = response.status || response.local_status;
-
-              // Reload page if status changed to completed or failed
-              if (status === 'completed' || status === 'failed') {
-                location.reload();
-              }
-            }
-          }
-        });
-      }
-    });
-  }
-
-  // Start auto-refresh if there are pending/downloading requests
-  if ($('.check-status-btn').length > 0) {
-    console.log('Auto-refresh enabled for pending/downloading requests');
-    setInterval(autoRefreshStatuses, 30000); // Every 30 seconds
-  }
+  // Auto-refresh disabled per user request
+  // Users can manually click "Check Status" to refresh
 });
 </script>
 <style>
