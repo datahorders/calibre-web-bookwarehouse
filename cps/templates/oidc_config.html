@@ -1,0 +1,311 @@
+{% extends "layout.html" %}
+{% block flash %}
+<div id="oidc_success" class="row-fluid text-center" style="display:none;">
+    <div class="alert alert-success">{{_('Configuration saved successfully')}}</div>
+</div>
+<div id="oidc_error" class="row-fluid text-center" style="display:none;">
+    <div class="alert alert-danger"><span id="oidc_error_message"></span></div>
+</div>
+{% endblock %}
+{% block body %}
+<div class="discover">
+  <h2>{{title}}</h2>
+  <form role="form" method="POST" autocomplete="off" id="oidc-config-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="panel-group col-md-11 col-lg-10">
+
+      <!-- General Settings Panel -->
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <h4 class="panel-title">
+            <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapseGeneral">
+              <i class="bi bi-plus-lg"></i>
+              {{_('General Settings')}}
+            </a>
+          </h4>
+        </div>
+        <div id="collapseGeneral" class="panel-collapse collapse show">
+          <div class="panel-body">
+            <div class="form-group">
+              <input type="checkbox" id="oidc_enabled" name="oidc_enabled" {% if config.enabled %}checked{% endif %}>
+              <label for="oidc_enabled"><strong>{{_('Enable OIDC Authentication')}}</strong></label>
+              <p class="help-block">{{_('Enable OpenID Connect authentication with WHMCS')}}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Provider Configuration Panel -->
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <h4 class="panel-title">
+            <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapseProvider">
+              <i class="bi bi-plus-lg"></i>
+              {{_('Provider Configuration')}}
+            </a>
+          </h4>
+        </div>
+        <div id="collapseProvider" class="panel-collapse collapse show">
+          <div class="panel-body">
+            <div class="form-group">
+              <label for="issuer_url">{{_('Issuer URL')}} *</label>
+              <input type="url" class="form-control" id="issuer_url" name="issuer_url"
+                     value="{{ config.issuer_url if config.issuer_url else '' }}"
+                     placeholder="https://whmcs.example.com" required>
+              <p class="help-block">{{_('WHMCS installation URL')}}</p>
+            </div>
+
+            <div class="form-group">
+              <button type="button" id="discover-btn" class="btn btn-primary">
+                <i class="bi bi-search"></i> {{_('Discover Configuration')}}
+              </button>
+              <p class="help-block">{{_('Auto-fill OIDC endpoints from .well-known/openid-configuration')}}</p>
+            </div>
+
+            <div class="form-group">
+              <label for="authorization_endpoint">{{_('Authorization Endpoint')}}</label>
+              <input type="url" class="form-control" id="authorization_endpoint" name="authorization_endpoint"
+                     value="{{ config.authorization_endpoint if config.authorization_endpoint else '' }}" readonly>
+            </div>
+
+            <div class="form-group">
+              <label for="token_endpoint">{{_('Token Endpoint')}}</label>
+              <input type="url" class="form-control" id="token_endpoint" name="token_endpoint"
+                     value="{{ config.token_endpoint if config.token_endpoint else '' }}" readonly>
+            </div>
+
+            <div class="form-group">
+              <label for="userinfo_endpoint">{{_('UserInfo Endpoint')}}</label>
+              <input type="url" class="form-control" id="userinfo_endpoint" name="userinfo_endpoint"
+                     value="{{ config.userinfo_endpoint if config.userinfo_endpoint else '' }}" readonly>
+            </div>
+
+            <div class="form-group">
+              <label for="jwks_uri">{{_('JWKS URI')}}</label>
+              <input type="url" class="form-control" id="jwks_uri" name="jwks_uri"
+                     value="{{ config.jwks_uri if config.jwks_uri else '' }}" readonly>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Client Credentials Panel -->
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <h4 class="panel-title">
+            <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapseClient">
+              <i class="bi bi-plus-lg"></i>
+              {{_('Client Credentials')}}
+            </a>
+          </h4>
+        </div>
+        <div id="collapseClient" class="panel-collapse collapse show">
+          <div class="panel-body">
+            <div class="form-group">
+              <label for="client_id">{{_('Client ID')}} *</label>
+              <input type="text" class="form-control" id="client_id" name="client_id"
+                     value="{{ config.client_id if config.client_id else '' }}" required>
+              <p class="help-block">{{_('OAuth client ID from WHMCS')}}</p>
+            </div>
+
+            <div class="form-group">
+              <label for="client_secret">{{_('Client Secret')}} *</label>
+              <input type="password" class="form-control" id="client_secret" name="client_secret"
+                     placeholder="{% if config.client_secret %}••••••••••••••••{% else %}Enter client secret{% endif %}">
+              <p class="help-block">{{_('OAuth client secret from WHMCS (leave empty to keep current)')}}</p>
+            </div>
+
+            <div class="form-group">
+              <label for="redirect_uri">{{_('Redirect URI')}}</label>
+              <input type="url" class="form-control" id="redirect_uri" name="redirect_uri"
+                     value="{{ config.redirect_uri if config.redirect_uri else url_for('oidc.oidc_callback', _external=True) }}" required>
+              <p class="help-block">{{_('Configure this URL in WHMCS OAuth settings')}}</p>
+            </div>
+
+            <div class="form-group">
+              <label for="scopes">{{_('Scopes')}}</label>
+              <input type="text" class="form-control" id="scopes" name="scopes"
+                     value="{{ ' '.join(config.scopes) if config.scopes else 'openid profile email roles' }}">
+              <p class="help-block">{{_('Space-separated OAuth scopes')}}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- User Provisioning Panel -->
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <h4 class="panel-title">
+            <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapseProvisioning">
+              <i class="bi bi-plus-lg"></i>
+              {{_('User Provisioning')}}
+            </a>
+          </h4>
+        </div>
+        <div id="collapseProvisioning" class="panel-collapse collapse">
+          <div class="panel-body">
+            <div class="form-group">
+              <input type="checkbox" id="auto_provision" name="auto_provision" {% if config.auto_provision_users %}checked{% endif %}>
+              <label for="auto_provision">{{_('Automatically create users on first login')}}</label>
+            </div>
+
+            <div class="form-group">
+              <input type="checkbox" id="update_on_login" name="update_on_login" {% if config.update_user_on_login %}checked{% endif %}>
+              <label for="update_on_login">{{_('Update user information on each login')}}</label>
+            </div>
+
+            <div class="form-group">
+              <label for="default_role">{{_('Default Role for New Users')}}</label>
+              <select class="form-control" id="default_role" name="default_role">
+                <option value="{{ role_constants.ROLE_USER }}" {% if config.default_role == role_constants.ROLE_USER %}selected{% endif %}>{{_('User')}}</option>
+                <option value="{{ role_constants.ROLE_DOWNLOAD|int }}" {% if config.default_role == role_constants.ROLE_DOWNLOAD %}selected{% endif %}>{{_('Download')}}</option>
+                <option value="{{ role_constants.ROLE_VIEWER|int }}" {% if config.default_role == role_constants.ROLE_VIEWER %}selected{% endif %}>{{_('Viewer')}}</option>
+                <option value="260" {% if config.default_role == 260 %}selected{% endif %}>{{_('User + Download + Viewer')}}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Role Mapping Panel -->
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <h4 class="panel-title">
+            <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapseRoleMapping">
+              <i class="bi bi-plus-lg"></i>
+              {{_('Role Mapping')}}
+            </a>
+          </h4>
+        </div>
+        <div id="collapseRoleMapping" class="panel-collapse collapse">
+          <div class="panel-body">
+            <div class="form-group">
+              <label for="role_mapping">{{_('WHMCS Roles → Calibre-Web Roles (JSON)')}}</label>
+              <textarea class="form-control" id="role_mapping" name="role_mapping" rows="8">{{ config.role_mapping|tojson(indent=2) if config.role_mapping else default_role_mapping|tojson(indent=2) }}</textarea>
+              <p class="help-block">
+                {{_('Map WHMCS role names to Calibre-Web role bit-flags')}}<br>
+                {{_('Example')}}: {"admin": 2047, "user": 260, "guest": 256}
+              </p>
+            </div>
+
+            <div class="alert alert-info">
+              <strong>{{_('Available Role Values')}}:</strong><br>
+              ROLE_ADMIN = {{ role_constants.ROLE_ADMIN }} ({{_('Admin')}})<br>
+              ROLE_DOWNLOAD = {{ role_constants.ROLE_DOWNLOAD }} ({{_('Download')}})<br>
+              ROLE_VIEWER = {{ role_constants.ROLE_VIEWER }} ({{_('Viewer')}})<br>
+              ROLE_UPLOAD = {{ role_constants.ROLE_UPLOAD }} ({{_('Upload')}})<br>
+              ROLE_EDIT = {{ role_constants.ROLE_EDIT }} ({{_('Edit Metadata')}})<br>
+              ROLE_DELETE_BOOKS = {{ role_constants.ROLE_DELETE_BOOKS }} ({{_('Delete Books')}})<br>
+              ROLE_EDIT_SHELFS = {{ role_constants.ROLE_EDIT_SHELFS }} ({{_('Edit Shelves')}})<br>
+              ROLE_PASSWD = {{ role_constants.ROLE_PASSWD }} ({{_('Change Password')}})
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Webhook Configuration Panel -->
+      <div class="panel panel-default">
+        <div class="panel-heading">
+          <h4 class="panel-title">
+            <a class="accordion-toggle" data-bs-toggle="collapse" href="#collapseWebhook">
+              <i class="bi bi-plus-lg"></i>
+              {{_('Webhook Configuration')}}
+            </a>
+          </h4>
+        </div>
+        <div id="collapseWebhook" class="panel-collapse collapse">
+          <div class="panel-body">
+            <div class="form-group">
+              <input type="checkbox" id="webhook_enabled" name="webhook_enabled" {% if config.webhook_enabled %}checked{% endif %}>
+              <label for="webhook_enabled">{{_('Enable WHMCS Webhooks')}}</label>
+              <p class="help-block">{{_('Receive real-time user updates from WHMCS')}}</p>
+            </div>
+
+            <div class="form-group">
+              <label for="webhook_secret">{{_('Webhook Secret')}}</label>
+              <input type="password" class="form-control" id="webhook_secret" name="webhook_secret"
+                     placeholder="{% if config.webhook_secret %}••••••••••••••••{% else %}Enter webhook secret{% endif %}">
+              <p class="help-block">{{_('Secret for HMAC signature validation (leave empty to keep current)')}}</p>
+            </div>
+
+            <div class="alert alert-info">
+              <strong>{{_('Webhook URL')}}:</strong><br>
+              <code>{{ url_for('oidc.oidc_webhook', _external=True) }}</code><br>
+              <small>{{_('Configure this URL in WHMCS webhook settings')}}</small>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="form-group">
+        <button type="button" id="test-btn" class="btn btn-info">
+          <i class="bi bi-check-circle"></i> {{_('Test Connection')}}
+        </button>
+        <button type="submit" class="btn btn-primary">
+          <i class="bi bi-save"></i> {{_('Save Configuration')}}
+        </button>
+        <a href="{{ url_for('admin.admin') }}" class="btn btn-default">
+          <i class="bi bi-x-circle"></i> {{_('Cancel')}}
+        </a>
+      </div>
+
+    </div>
+  </form>
+</div>
+
+<script>
+$(document).ready(function() {
+    // Discover OIDC endpoints
+    $('#discover-btn').click(function() {
+        const issuerUrl = $('#issuer_url').val();
+        if (!issuerUrl) {
+            alert('{{_("Please enter Issuer URL first")}}');
+            return;
+        }
+
+        $(this).prop('disabled', true).html('<i class="bi bi-hourglass-split"></i> {{_("Discovering...")}}');
+
+        $.post('{{ url_for("admin.oidc_discover") }}', { issuer_url: issuerUrl, csrf_token: '{{ csrf_token() }}' })
+            .done(function(data) {
+                if (data.success) {
+                    $('#authorization_endpoint').val(data.authorization_endpoint);
+                    $('#token_endpoint').val(data.token_endpoint);
+                    $('#userinfo_endpoint').val(data.userinfo_endpoint);
+                    $('#jwks_uri').val(data.jwks_uri);
+                    $('#oidc_success').show().delay(3000).fadeOut();
+                } else {
+                    alert('{{_("Discovery failed")}}: ' + data.error);
+                }
+            })
+            .fail(function() {
+                alert('{{_("Failed to discover OIDC endpoints")}}');
+            })
+            .always(function() {
+                $('#discover-btn').prop('disabled', false).html('<i class="bi bi-search"></i> {{_("Discover Configuration")}}');
+            });
+    });
+
+    // Test connection
+    $('#test-btn').click(function() {
+        $(this).prop('disabled', true).html('<i class="bi bi-hourglass-split"></i> {{_("Testing...")}}');
+
+        $.post('{{ url_for("admin.oidc_test") }}', { csrf_token: '{{ csrf_token() }}' })
+            .done(function(data) {
+                if (data.success) {
+                    alert('{{_("Connection test successful!")}}');
+                } else {
+                    alert('{{_("Connection test failed")}}: ' + (data.error || JSON.stringify(data.errors)));
+                }
+            })
+            .fail(function() {
+                alert('{{_("Connection test failed")}}');
+            })
+            .always(function() {
+                $('#test-btn').prop('disabled', false).html('<i class="bi bi-check-circle"></i> {{_("Test Connection")}}');
+            });
+    });
+});
+</script>
+{% endblock %}
