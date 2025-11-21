@@ -2242,3 +2242,269 @@ def extract_dynamic_field_from_filter(user, filtr):
 def extract_user_identifier(user, filtr):
     dynamic_field = extract_dynamic_field_from_filter(user, filtr)
     return extract_user_data_from_field(user, dynamic_field)
+
+
+# ================================================================================
+# OIDC Configuration Administration Routes
+# ================================================================================
+
+@admi.route("/oidc-config", methods=["GET", "POST"])
+@user_login_required
+@admin_required
+def oidc_config():
+    """OIDC configuration management page"""
+    from .oidc.config import get_oidc_config, OIDCConfig
+    from .oidc.role_mapper import get_default_role_mapping, role_to_string
+    
+    oidc_conf = get_oidc_config() or OIDCConfig()
+    
+    if request.method == "POST":
+        try:
+            # Update configuration from form
+            oidc_conf.enabled = request.form.get('oidc_enabled') == 'on'
+            oidc_conf.issuer_url = request.form.get('issuer_url', '').strip()
+            oidc_conf.client_id = request.form.get('client_id', '').strip()
+            
+            # Only update client_secret if provided
+            new_secret = request.form.get('client_secret', '').strip()
+            if new_secret:
+                oidc_conf.client_secret = new_secret
+            
+            oidc_conf.redirect_uri = request.form.get('redirect_uri', '').strip()
+            oidc_conf.scopes = request.form.get('scopes', 'openid profile email roles').split()
+            oidc_conf.auto_provision_users = request.form.get('auto_provision') == 'on'
+            oidc_conf.update_user_on_login = request.form.get('update_on_login') == 'on'
+            
+            # Role mapping JSON
+            role_mapping_str = request.form.get('role_mapping', '{}')
+            try:
+                oidc_conf.role_mapping = json.loads(role_mapping_str)
+            except json.JSONDecodeError:
+                flash(_("Invalid JSON in role mapping"), category="error")
+                return redirect(url_for('admin.oidc_config'))
+            
+            oidc_conf.default_role = int(request.form.get('default_role', constants.ROLE_USER))
+            
+            # Webhook configuration
+            oidc_conf.webhook_enabled = request.form.get('webhook_enabled') == 'on'
+            new_webhook_secret = request.form.get('webhook_secret', '').strip()
+            if new_webhook_secret:
+                oidc_conf.webhook_secret = new_webhook_secret
+            
+            # Validate and save
+            valid, errors = oidc_conf.validate()
+            if not valid:
+                for error in errors:
+                    flash(error, category="error")
+                return redirect(url_for('admin.oidc_config'))
+            
+            success, message = oidc_conf.save()
+            if success:
+                flash(_("OIDC configuration saved successfully"), category="success")
+            else:
+                flash(_("Failed to save configuration: %(error)s", error=message), category="error")
+            
+            return redirect(url_for('admin.oidc_config'))
+            
+        except Exception as e:
+            log.error(f"Error saving OIDC configuration: {e}")
+            flash(_("An error occurred while saving configuration"), category="error")
+            return redirect(url_for('admin.oidc_config'))
+    
+    # GET request - show configuration form
+    default_role_mapping = get_default_role_mapping()
+    
+    return render_title_template(
+        "oidc_config.html",
+        config=oidc_conf,
+        default_role_mapping=default_role_mapping,
+        role_constants=constants,
+        role_to_string=role_to_string,
+        title=_("OIDC Configuration"),
+        page="oidc-config"
+    )
+
+
+@admi.route("/oidc-discover", methods=["POST"])
+@user_login_required
+@admin_required
+def oidc_discover():
+    """Discover OIDC endpoints from .well-known"""
+    from .oidc.config import get_oidc_config, OIDCConfig
+    
+    try:
+        issuer_url = request.form.get('issuer_url', '').strip()
+        
+        if not issuer_url:
+            return jsonify({'success': False, 'error': 'Issuer URL is required'}), 400
+        
+        # Create temporary config for discovery
+        temp_config = OIDCConfig()
+        temp_config.issuer_url = issuer_url
+        
+        success, message = temp_config.discover_endpoints()
+        
+        if success:
+            return jsonify({
+                'success': True,
+                'authorization_endpoint': temp_config.authorization_endpoint,
+                'token_endpoint': temp_config.token_endpoint,
+                'userinfo_endpoint': temp_config.userinfo_endpoint,
+                'jwks_uri': temp_config.jwks_uri,
+                'end_session_endpoint': temp_config.end_session_endpoint
+            })
+        else:
+            return jsonify({'success': False, 'error': message}), 400
+            
+    except Exception as e:
+        log.error(f"Error during OIDC discovery: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@admi.route("/oidc-test", methods=["POST"])
+@user_login_required
+@admin_required
+def oidc_test():
+    """Test OIDC configuration"""
+    from .oidc.config import get_oidc_config
+    from .oidc.client import OIDCClient
+    
+    try:
+        oidc_conf = get_oidc_config()
+        
+        if not oidc_conf:
+            return jsonify({'success': False, 'error': 'OIDC not configured'}), 400
+        
+        # Validate configuration
+        valid, errors = oidc_conf.validate()
+        if not valid:
+            return jsonify({'success': False, 'errors': errors}), 400
+        
+        # Test JWKS endpoint
+        client = OIDCClient(oidc_conf)
+        jwks = client._fetch_jwks()
+        
+        if jwks:
+            return jsonify({'success': True, 'message': 'OIDC configuration is valid'})
+        else:
+            return jsonify({'success': False, 'error': 'Failed to fetch JWKS'}), 400
+            
+    except Exception as e:
+        log.error(f"Error testing OIDC configuration: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+
+@admi.route("/oidc-users")
+@user_login_required
+@admin_required
+def oidc_users():
+    """List users authenticated via OIDC"""
+    from .oidc.models import OIDCUserMapping
+    
+    try:
+        oidc_mappings = ub.session.query(OIDCUserMapping).join(ub.User).all()
+        
+        return render_title_template(
+            "oidc_users.html",
+            oidc_users=oidc_mappings,
+            title=_("OIDC Users"),
+            page="oidc-users"
+        )
+        
+    except Exception as e:
+        log.error(f"Error listing OIDC users: {e}")
+        flash(_("An error occurred while listing OIDC users"), category="error")
+        return redirect(url_for('admin.admin'))
+
+
+@admi.route("/oidc-user/<int:user_id>/unlink", methods=["POST"])
+@user_login_required
+@admin_required
+def oidc_unlink_user(user_id):
+    """Unlink OIDC from user account (admin)"""
+    from .oidc.user_provisioning import unlink_oidc_account
+    
+    try:
+        user = ub.session.query(ub.User).filter_by(id=user_id).first()
+        
+        if not user:
+            flash(_("User not found"), category="error")
+            return redirect(url_for('admin.oidc_users'))
+        
+        if not user.oidc_enabled:
+            flash(_("User does not have OIDC linked"), category="error")
+            return redirect(url_for('admin.oidc_users'))
+        
+        success, message = unlink_oidc_account(user_id)
+        
+        if success:
+            flash(_("OIDC account unlinked from user %(username)s", username=user.name), category="success")
+        else:
+            flash(_("Failed to unlink OIDC: %(error)s", error=message), category="error")
+        
+        return redirect(url_for('admin.oidc_users'))
+        
+    except Exception as e:
+        log.error(f"Error unlinking OIDC for user {user_id}: {e}")
+        flash(_("An error occurred while unlinking OIDC"), category="error")
+        return redirect(url_for('admin.oidc_users'))
+
+
+@admi.route("/oidc-audit")
+@user_login_required
+@admin_required
+def oidc_audit():
+    """View OIDC audit logs"""
+    from .oidc.models import OIDCAuditLog
+    
+    try:
+        page = int(request.args.get('page', 1))
+        per_page = 50
+        
+        audit_query = ub.session.query(OIDCAuditLog).order_by(
+            OIDCAuditLog.created_at.desc()
+        )
+        
+        total = audit_query.count()
+        audit_logs = audit_query.offset((page - 1) * per_page).limit(per_page).all()
+        
+        from .pagination import Pagination
+        pagination = Pagination(page, per_page, total)
+        
+        return render_title_template(
+            "oidc_audit.html",
+            audit_logs=audit_logs,
+            pagination=pagination,
+            title=_("OIDC Audit Log"),
+            page="oidc-audit"
+        )
+        
+    except Exception as e:
+        log.error(f"Error viewing OIDC audit logs: {e}")
+        flash(_("An error occurred while viewing audit logs"), category="error")
+        return redirect(url_for('admin.admin'))
+
+
+@admi.route("/oidc-migrate", methods=["POST"])
+@user_login_required
+@admin_required
+def oidc_migrate():
+    """Run OIDC database migration"""
+    from .oidc.migration import upgrade_database, check_migration_status
+    
+    try:
+        # Check if already migrated
+        if check_migration_status(ub.session):
+            return jsonify({'success': False, 'error': 'Migration already applied'}), 400
+        
+        # Run migration
+        success, message = upgrade_database(ub.session)
+        
+        if success:
+            return jsonify({'success': True, 'message': message})
+        else:
+            return jsonify({'success': False, 'error': message}), 500
+            
+    except Exception as e:
+        log.error(f"Error running OIDC migration: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 500
