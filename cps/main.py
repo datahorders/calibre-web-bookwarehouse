@@ -42,6 +42,7 @@ def main():
     from .error_handler import init_errorhandler
     from .remotelogin import remotelogin
     from .requests import requests_bp
+    from .oidc_blueprint import oidc
     try:
         from .kobo import kobo, get_kobo_activated
         from .kobo_auth import kobo_auth
@@ -74,6 +75,7 @@ def main():
     app.register_blueprint(remotelogin)
     app.register_blueprint(meta)
     app.register_blueprint(requests_bp)
+    app.register_blueprint(oidc)
     if kobo_available:
         app.register_blueprint(kobo)
         app.register_blueprint(kobo_auth)
