@@ -161,6 +161,21 @@
       <a class="btn btn-default" id="view_config" href="{{url_for('admin.view_configuration')}}">{{_('Edit UI Configuration')}}</a>
     </div>
   </div>
+
+  <div class="row">
+    <div class="col">
+      <h2>{{_('Authentication')}}</h2>
+      <a class="btn btn-default" id="oidc_config" href="{{url_for('admin.oidc_config')}}">
+        <i class="bi bi-shield-lock"></i> {{_('OIDC Configuration')}}
+      </a>
+      <a class="btn btn-default" id="oidc_users" href="{{url_for('admin.oidc_users')}}">
+        <i class="bi bi-people"></i> {{_('OIDC Users')}}
+      </a>
+      <a class="btn btn-default" id="oidc_audit" href="{{url_for('admin.oidc_audit')}}">
+        <i class="bi bi-list-ul"></i> {{_('OIDC Audit Logs')}}
+      </a>
+    </div>
+  </div>
 {%  if feature_support['scheduler'] %}
   <div class="row">
     <div class="col">
@@ -216,31 +231,6 @@
     <div class="btn btn-default" id="metadata_backup" data-bs-toggle="modal" data-bs-target="#StatusDialog">{{_('Queue all books for metadata backup')}}</div>
   </div>
 {%  endif %}
-  <div class="row">
-    <div class="col">
-      <h2>{{_('Version Information')}}</h2>
-      <table class="table table-striped" id="update_table">
-        <thead>
-          <tr>
-              <th class="col-3">{{_('Version')}}</th>
-              <th class="col-xl-8">{{_('Details')}}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr id="current_version">
-            <td>{{commit}} </td>
-            <td><i>{{_('Current Version')}}</i></td>
-          </tr>
-        </tbody>
-      </table>
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      {%  if feature_support['updater'] %}
-      <div class="hidden" id="update_error"> <span>{{update_error}}</span></div>
-      <div class="btn btn-primary" id="check_for_update">{{_('Check for Update')}}</div>
-      <div class="btn btn-primary hidden" id="perform_update" data-bs-toggle="modal" data-bs-target="#StatusDialog">{{_('Perform Update')}}</div>
-      {%  endif %}
-    </div>
-  </div>
 </div>
 
 <!-- Modal -->
