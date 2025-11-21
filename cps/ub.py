@@ -655,9 +655,12 @@ def add_missing_tables(engine, _session):
             log.error(f"Failed to create table {table_name}: {e}")
 
     # Add OIDC tables if they don't exist
+    # Import inside function to avoid circular dependency
     try:
-        from .oidc import models as oidc_models
-        from .oidc import product_models
+        # Lazy import to avoid circular dependency with User model
+        import importlib
+        oidc_models = importlib.import_module('.oidc.models', package='cps')
+        product_models = importlib.import_module('.oidc.product_models', package='cps')
 
         oidc_tables = [
             ("oidc_config", oidc_models.OIDCConfig),
@@ -676,8 +679,8 @@ def add_missing_tables(engine, _session):
             except Exception as e:
                 log.error(f"Failed to create OIDC table {table_name}: {e}")
 
-    except ImportError:
-        log.debug("OIDC module not available, skipping OIDC table creation")
+    except (ImportError, ModuleNotFoundError) as e:
+        log.debug(f"OIDC module not available, skipping OIDC table creation: {e}")
 
 
 # migrate all settings missing in registration table
@@ -790,9 +793,11 @@ def migrate_oidc_product_columns(engine, _session):
     Safe to run multiple times (idempotent).
     """
     try:
-        from .oidc import models as oidc_models
-    except ImportError:
-        log.debug("OIDC module not available, skipping product column migration")
+        # Lazy import to avoid circular dependency
+        import importlib
+        oidc_models = importlib.import_module('.oidc.models', package='cps')
+    except (ImportError, ModuleNotFoundError) as e:
+        log.debug(f"OIDC module not available, skipping product column migration: {e}")
         return True
 
     migration_success = True
@@ -916,8 +921,10 @@ def verify_oidc_migration(_session):
 
         # Check OIDC tables exist
         try:
-            from .oidc import models as oidc_models
-            from .oidc import product_models
+            # Lazy import to avoid circular dependency
+            import importlib
+            oidc_models = importlib.import_module('.oidc.models', package='cps')
+            product_models = importlib.import_module('.oidc.product_models', package='cps')
 
             engine = _session.bind
             tables_ok = all([
@@ -944,8 +951,8 @@ def verify_oidc_migration(_session):
             except:
                 status['details'].append("✗ Product columns missing")
 
-        except ImportError:
-            status['details'].append("ℹ OIDC module not available")
+        except (ImportError, ModuleNotFoundError) as e:
+            status['details'].append(f"ℹ OIDC module not available: {e}")
 
     except Exception as e:
         status['details'].append(f"✗ Verification error: {e}")
