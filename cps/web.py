@@ -2059,6 +2059,11 @@ def render_login(username="", password=""):
     next_url = request.args.get('next', default=url_for("web.index"), type=str)
     if url_for("web.logout") == next_url:
         next_url = url_for("web.index")
+
+    # Check if OIDC is enabled
+    from .oidc.config import is_oidc_enabled
+    oidc_enabled = is_oidc_enabled()
+
     return render_title_template('login.html',
                                  title=_("Login"),
                                  next_url=next_url,
@@ -2066,6 +2071,7 @@ def render_login(username="", password=""):
                                  username=username,
                                  password=password,
                                  oauth_check=oauth_check,
+                                 oidc_enabled=oidc_enabled,
                                  mail=config.get_mail_server_configured(), page="login")
 
 

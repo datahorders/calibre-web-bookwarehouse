@@ -33,6 +33,16 @@
     {% if config.config_remote_login %}
     <a href="{{url_for('remotelogin.remote_login')}}" id="remote_login" class="float-end">{{_('Log in with Magic Link')}}</a>
     {% endif %}
+    {% if oidc_enabled %}
+    <div style="margin-top: 20px; text-align: center;">
+      <div style="border-top: 1px solid #ddd; position: relative; margin: 20px 0;">
+        <span style="background: white; padding: 0 10px; position: relative; top: -12px; color: #777;">{{_('or')}}</span>
+      </div>
+      <a href="{{url_for('oidc.oidc_login', next=next_url)}}" class="btn btn-primary btn-block" style="background-color: #007bff; border-color: #007bff;">
+        <i class="bi bi-box-arrow-in-right"></i> {{_('Sign in with WHMCS')}}
+      </a>
+    </div>
+    {% endif %}
     {% if config.config_login_type == 2 %}
       {% if 1 in oauth_check %}
         <a href="{{url_for('oauth.github_login')}}" class="float-end github">
