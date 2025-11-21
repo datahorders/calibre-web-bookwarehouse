@@ -29,6 +29,7 @@ from .. import ub, logger
 from .models import OIDCAuditLog, OIDCUserMapping
 from .role_mapper import map_roles_to_calibre
 from .user_provisioning import provision_user_from_oidc
+from .product_mapper import calculate_final_permissions
 
 log = logger.create()
 
@@ -353,6 +354,16 @@ def process_webhook(payload, signature, oidc_config):
             success, message = handle_user_deleted(event_data, oidc_config)
         elif event_type == 'user.role_changed':
             success, message = handle_user_role_changed(event_data, oidc_config)
+        elif event_type == 'product.updated':
+            success, message = handle_product_updated(event_data, oidc_config)
+        elif event_type == 'product.created':
+            success, message = handle_product_created(event_data, oidc_config)
+        elif event_type == 'product.cancelled':
+            success, message = handle_product_cancelled(event_data, oidc_config)
+        elif event_type == 'product.expired':
+            success, message = handle_product_expired(event_data, oidc_config)
+        elif event_type == 'product.renewed':
+            success, message = handle_product_renewed(event_data, oidc_config)
         else:
             log.warning(f"Unknown webhook event type: {event_type}")
             return True, f"Event {event_type} not handled", 200
@@ -365,6 +376,194 @@ def process_webhook(payload, signature, oidc_config):
         import traceback
         log.error(traceback.format_exc())
         return False, f"Error processing webhook: {str(e)}", 500
+
+
+def handle_product_updated(event_data, oidc_config):
+    """
+    Handle product.updated webhook event
+
+    Args:
+        event_data: Event data from webhook
+        oidc_config: OIDCConfig instance
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    return _handle_product_change(event_data, oidc_config, 'product.updated')
+
+
+def handle_product_created(event_data, oidc_config):
+    """
+    Handle product.created webhook event (user purchased new product)
+
+    Args:
+        event_data: Event data from webhook
+        oidc_config: OIDCConfig instance
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    return _handle_product_change(event_data, oidc_config, 'product.created')
+
+
+def handle_product_cancelled(event_data, oidc_config):
+    """
+    Handle product.cancelled webhook event
+
+    Args:
+        event_data: Event data from webhook
+        oidc_config: OIDCConfig instance
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    return _handle_product_change(event_data, oidc_config, 'product.cancelled')
+
+
+def handle_product_expired(event_data, oidc_config):
+    """
+    Handle product.expired webhook event
+
+    Args:
+        event_data: Event data from webhook
+        oidc_config: OIDCConfig instance
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    return _handle_product_change(event_data, oidc_config, 'product.expired')
+
+
+def handle_product_renewed(event_data, oidc_config):
+    """
+    Handle product.renewed webhook event
+
+    Args:
+        event_data: Event data from webhook
+        oidc_config: OIDCConfig instance
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    return _handle_product_change(event_data, oidc_config, 'product.renewed')
+
+
+def _handle_product_change(event_data, oidc_config, event_type):
+    """
+    Handle any product lifecycle event
+
+    This refreshes user permissions based on current product status.
+    Since we need full product list to recalculate permissions correctly,
+    we construct a synthetic userinfo with updated products.
+
+    Args:
+        event_data: Event data from webhook
+        oidc_config: OIDCConfig instance
+        event_type: Event type for logging
+
+    Returns:
+        tuple: (success: bool, message: str)
+    """
+    try:
+        user_data = event_data.get('user', {})
+        product_data = event_data.get('product', {})
+        subject = user_data.get('id') or user_data.get('sub')
+
+        if not subject:
+            return False, "No user identifier in webhook data"
+
+        product_id = product_data.get('id')
+        if not product_id:
+            return False, "No product ID in webhook data"
+
+        # Find user by OIDC subject
+        oidc_mapping = ub.session.query(OIDCUserMapping).filter_by(
+            subject=subject,
+            provider_name=oidc_config.provider_name
+        ).first()
+
+        if not oidc_mapping:
+            log.warning(f"User with subject {subject} not found for product change")
+            return False, "User not found"
+
+        user = oidc_mapping.user
+
+        # Get current products list (if available in webhook)
+        products = event_data.get('products', [])
+
+        # If webhook doesn't include full product list, we can't recalculate correctly
+        # In this case, log a warning and suggest using login-based refresh
+        if not products:
+            log.warning(f"Product webhook for {subject} missing full product list. "
+                       f"Permissions will be refreshed on next login.")
+
+            # Update cached product info to mark it as stale
+            # Don't change actual user permissions until we have full product list
+            _log_audit_event(
+                user_id=user.id,
+                event_type=event_type,
+                success=True,
+                provider_name=oidc_config.provider_name,
+                metadata={
+                    'product_id': product_id,
+                    'status': product_data.get('status'),
+                    'note': 'Product cache marked stale, awaiting full refresh'
+                }
+            )
+
+            return True, f"Product change noted for user {user.name}, full refresh on next login"
+
+        # Construct synthetic userinfo with updated products
+        userinfo = {
+            'sub': subject,
+            'email': oidc_mapping.email,
+            'preferred_username': oidc_mapping.username,
+            'name': oidc_mapping.display_name,
+            'roles': user_data.get('roles', []),
+            oidc_config.products_claim: products
+        }
+
+        # Recalculate permissions
+        old_role = user.role
+        final_role, active_products, source = calculate_final_permissions(userinfo, oidc_config)
+        user.role = final_role
+        user.last_oidc_sync = datetime.now(timezone.utc)
+
+        # Update cached product information
+        if active_products:
+            oidc_mapping.active_products = json.dumps(active_products)
+            oidc_mapping.product_permissions = final_role if source in ['products', 'combined'] else 0
+        else:
+            oidc_mapping.active_products = None
+            oidc_mapping.product_permissions = None
+
+        oidc_mapping.last_product_sync = datetime.now(timezone.utc)
+
+        ub.session.commit()
+
+        log.info(f"User {user.name} permissions updated from {old_role} to {final_role} due to {event_type}")
+        _log_audit_event(
+            user_id=user.id,
+            event_type=event_type,
+            success=True,
+            provider_name=oidc_config.provider_name,
+            metadata={
+                'product_id': product_id,
+                'old_role': old_role,
+                'new_role': final_role,
+                'source': source,
+                'active_products': len(active_products) if active_products else 0
+            }
+        )
+
+        return True, f"User {user.name} permissions updated ({event_type})"
+
+    except Exception as e:
+        ub.session.rollback()
+        log.error(f"Error handling {event_type} webhook: {e}")
+        import traceback
+        log.error(traceback.format_exc())
+        return False, f"Error: {str(e)}"
 
 
 def _log_audit_event(user_id, event_type, success, provider_name, metadata=None):

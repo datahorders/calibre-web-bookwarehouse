@@ -63,6 +63,10 @@ class OIDCConfig:
             self.roles_claim = db_config.roles_claim
             self.role_mapping = db_config.role_mapping_json or {}
             self.default_role = db_config.default_role
+            self.products_claim = db_config.products_claim or 'products'
+            self.enable_product_mapping = db_config.enable_product_mapping
+            self.product_permission_mode = db_config.product_permission_mode or 'replace'
+            self.fallback_to_role_mapping = db_config.fallback_to_role_mapping
             self.require_https = db_config.require_https
             self.token_endpoint_auth_method = db_config.token_endpoint_auth_method
             self.webhook_secret = self._decrypt_secret(db_config.webhook_secret_encrypted) if db_config.webhook_secret_encrypted else None
@@ -92,6 +96,10 @@ class OIDCConfig:
             self.roles_claim = 'roles'
             self.role_mapping = {}
             self.default_role = 0
+            self.products_claim = 'products'
+            self.enable_product_mapping = False
+            self.product_permission_mode = 'replace'
+            self.fallback_to_role_mapping = True
             self.require_https = True
             self.token_endpoint_auth_method = 'client_secret_post'
             self.webhook_secret = None
@@ -203,6 +211,10 @@ class OIDCConfig:
             db_config.roles_claim = self.roles_claim
             db_config.role_mapping_json = self.role_mapping
             db_config.default_role = self.default_role
+            db_config.products_claim = self.products_claim
+            db_config.enable_product_mapping = self.enable_product_mapping
+            db_config.product_permission_mode = self.product_permission_mode
+            db_config.fallback_to_role_mapping = self.fallback_to_role_mapping
             db_config.require_https = self.require_https
             db_config.token_endpoint_auth_method = self.token_endpoint_auth_method
             db_config.webhook_secret_encrypted = self._encrypt_secret(self.webhook_secret) if self.webhook_secret else None

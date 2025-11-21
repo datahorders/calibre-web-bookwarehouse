@@ -64,6 +64,12 @@ class OIDCConfig(ub.Base):
     role_mapping_json = Column(JSON)
     default_role = Column(Integer, default=0)  # Default calibre-web role
 
+    # Product-Based Access Control Configuration
+    products_claim = Column(String(64), default='products')  # Name of products claim in userinfo
+    enable_product_mapping = Column(Boolean, default=False)  # Enable product-based access control
+    product_permission_mode = Column(String(32), default='replace')  # replace, combine, products_only
+    fallback_to_role_mapping = Column(Boolean, default=True)  # Use role mapping if no products
+
     # Security Settings
     require_https = Column(Boolean, default=True)
     token_endpoint_auth_method = Column(String(32), default='client_secret_post')
@@ -98,6 +104,11 @@ class OIDCUserMapping(ub.Base):
     email = Column(String(256))
     username = Column(String(256))
     display_name = Column(String(256))
+
+    # Product-Based Access Control (cached from last login)
+    active_products = Column(Text)  # JSON array of active product IDs with metadata
+    product_permissions = Column(Integer)  # Calculated role from products (cached)
+    last_product_sync = Column(DateTime)  # Timestamp of last product synchronization
 
     # Metadata
     first_login_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))

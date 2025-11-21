@@ -22,12 +22,14 @@ Handles automatic user creation and updates from WHMCS
 """
 
 import secrets
+import json
 from datetime import datetime, timezone
 from werkzeug.security import generate_password_hash
 from sqlalchemy.exc import IntegrityError
 from .. import ub, constants, logger
 from .models import OIDCUserMapping
 from .role_mapper import map_roles_to_calibre
+from .product_mapper import calculate_final_permissions
 
 log = logger.create()
 
@@ -70,19 +72,27 @@ def provision_user_from_oidc(userinfo, oidc_config):
                 user.name = username
                 user.last_oidc_sync = datetime.now(timezone.utc)
 
-                # Update roles
-                user.role = map_roles_to_calibre(
-                    roles,
-                    oidc_config.role_mapping,
-                    oidc_config.default_role
-                )
+                # Calculate permissions (products + roles)
+                final_role, active_products, source = calculate_final_permissions(userinfo, oidc_config)
+                user.role = final_role
 
-                # Update OIDC mapping
+                # Update OIDC mapping with product information
                 oidc_mapping.last_login_at = datetime.now(timezone.utc)
                 oidc_mapping.login_count += 1
                 oidc_mapping.email = email
                 oidc_mapping.username = username
                 oidc_mapping.display_name = display_name
+
+                # Cache product information
+                if active_products:
+                    oidc_mapping.active_products = json.dumps(active_products)
+                    oidc_mapping.product_permissions = final_role if source in ['products', 'combined'] else 0
+                    oidc_mapping.last_product_sync = datetime.now(timezone.utc)
+                    log.info(f"User {username} has {len(active_products)} active products, permissions from {source}")
+                else:
+                    oidc_mapping.active_products = None
+                    oidc_mapping.product_permissions = None
+                    log.debug(f"User {username} has no active products, permissions from {source}")
 
                 try:
                     ub.session.commit()
@@ -105,6 +115,9 @@ def provision_user_from_oidc(userinfo, oidc_config):
                 ub.User.email.ilike(email)
             ).first()
 
+            # Calculate permissions for new/linked user
+            final_role, active_products, source = calculate_final_permissions(userinfo, oidc_config)
+
             if existing_user:
                 log.info(f"Linking existing user {existing_user.name} to OIDC account")
                 user = existing_user
@@ -115,12 +128,8 @@ def provision_user_from_oidc(userinfo, oidc_config):
                 user.account_source = 'oidc'
                 user.last_oidc_sync = datetime.now(timezone.utc)
 
-                # Update roles
-                user.role = map_roles_to_calibre(
-                    roles,
-                    oidc_config.role_mapping,
-                    oidc_config.default_role
-                )
+                # Update permissions
+                user.role = final_role
             else:
                 # Create new user
                 log.info(f"Creating new user {username} from OIDC")
@@ -130,11 +139,7 @@ def provision_user_from_oidc(userinfo, oidc_config):
                 user.email = email
                 # Generate secure random password (user won't use it, OIDC only)
                 user.password = generate_password_hash(secrets.token_urlsafe(32))
-                user.role = map_roles_to_calibre(
-                    roles,
-                    oidc_config.role_mapping,
-                    oidc_config.default_role
-                )
+                user.role = final_role
                 user.sidebar_view = constants.ADMIN_USER_SIDEBAR if (user.role & constants.ROLE_ADMIN) else constants.DETAIL_RANDOM
                 user.locale = 'en'
                 user.account_source = 'oidc'
@@ -160,6 +165,13 @@ def provision_user_from_oidc(userinfo, oidc_config):
                 oidc_mapping.last_login_at = datetime.now(timezone.utc)
                 oidc_mapping.login_count = 1
                 oidc_mapping.link_status = 'active'
+
+                # Cache product information
+                if active_products:
+                    oidc_mapping.active_products = json.dumps(active_products)
+                    oidc_mapping.product_permissions = final_role if source in ['products', 'combined'] else 0
+                    oidc_mapping.last_product_sync = datetime.now(timezone.utc)
+                    log.info(f"New user {username} provisioned with {len(active_products)} active products")
 
                 ub.session.add(oidc_mapping)
                 ub.session.commit()

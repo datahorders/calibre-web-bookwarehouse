@@ -641,6 +641,7 @@ def add_missing_tables(engine, _session):
     # Add OIDC tables if they don't exist
     try:
         from .oidc import models as oidc_models
+        from .oidc import product_models
         if not engine.dialect.has_table(engine.connect(), "oidc_config"):
             oidc_models.OIDCConfig.__table__.create(bind=engine)
         if not engine.dialect.has_table(engine.connect(), "oidc_user_mapping"):
@@ -651,6 +652,8 @@ def add_missing_tables(engine, _session):
             oidc_models.OIDCSession.__table__.create(bind=engine)
         if not engine.dialect.has_table(engine.connect(), "oidc_audit_log"):
             oidc_models.OIDCAuditLog.__table__.create(bind=engine)
+        if not engine.dialect.has_table(engine.connect(), "oidc_product_mapping"):
+            product_models.OIDCProductMapping.__table__.create(bind=engine)
     except ImportError:
         log.debug("OIDC module not available, skipping OIDC table creation")
 
@@ -702,6 +705,50 @@ def migrate_oidc_user_columns(engine, _session):
             log.error(f"Failed to add OIDC columns: {e}")
 
 
+def migrate_oidc_product_columns(engine, _session):
+    """Add product-based access control columns to OIDC tables"""
+    try:
+        from .oidc import models as oidc_models
+
+        # Check if oidc_user_mapping has product columns
+        try:
+            _session.query(exists().where(oidc_models.OIDCUserMapping.active_products)).scalar()
+            _session.commit()
+        except exc.OperationalError:
+            log.info("Migrating oidc_user_mapping table to add product columns")
+            try:
+                with engine.connect() as conn:
+                    trans = conn.begin()
+                    conn.execute(text("ALTER TABLE oidc_user_mapping ADD column 'active_products' Text"))
+                    conn.execute(text("ALTER TABLE oidc_user_mapping ADD column 'product_permissions' Integer"))
+                    conn.execute(text("ALTER TABLE oidc_user_mapping ADD column 'last_product_sync' DateTime"))
+                    trans.commit()
+                log.info("Successfully added product columns to oidc_user_mapping table")
+            except Exception as e:
+                log.error(f"Failed to add product columns to oidc_user_mapping: {e}")
+
+        # Check if oidc_config has product configuration columns
+        try:
+            _session.query(exists().where(oidc_models.OIDCConfig.products_claim)).scalar()
+            _session.commit()
+        except exc.OperationalError:
+            log.info("Migrating oidc_config table to add product configuration columns")
+            try:
+                with engine.connect() as conn:
+                    trans = conn.begin()
+                    conn.execute(text("ALTER TABLE oidc_config ADD column 'products_claim' String DEFAULT 'products'"))
+                    conn.execute(text("ALTER TABLE oidc_config ADD column 'enable_product_mapping' Boolean DEFAULT 0"))
+                    conn.execute(text("ALTER TABLE oidc_config ADD column 'product_permission_mode' String DEFAULT 'replace'"))
+                    conn.execute(text("ALTER TABLE oidc_config ADD column 'fallback_to_role_mapping' Boolean DEFAULT 1"))
+                    trans.commit()
+                log.info("Successfully added product configuration columns to oidc_config table")
+            except Exception as e:
+                log.error(f"Failed to add product configuration columns to oidc_config: {e}")
+
+    except ImportError:
+        log.debug("OIDC module not available, skipping product column migration")
+
+
 # Migrate database to current version, has to be updated after every database change. Currently, migration from
 # maybe 4/5 versions back to current should work.
 # Migration is done by checking if relevant columns are existing, and then adding rows with SQL commands
@@ -711,6 +758,7 @@ def migrate_Database(_session):
     migrate_registration_table(engine, _session)
     migrate_user_session_table(engine, _session)
     migrate_oidc_user_columns(engine, _session)
+    migrate_oidc_product_columns(engine, _session)
 
 
 def clean_database(_session):
