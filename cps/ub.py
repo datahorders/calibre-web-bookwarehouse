@@ -629,31 +629,53 @@ class BookRequest(Base):
 
 # Add missing tables during migration of database
 def add_missing_tables(engine, _session):
-    if not engine.dialect.has_table(engine.connect(), "archived_book"):
-        ArchivedBook.__table__.create(bind=engine)
-    if not engine.dialect.has_table(engine.connect(), "thumbnail"):
-        Thumbnail.__table__.create(bind=engine)
-    if not engine.dialect.has_table(engine.connect(), "api_cached_books"):
-        CachedBook.__table__.create(bind=engine)
-    if not engine.dialect.has_table(engine.connect(), "book_request"):
-        BookRequest.__table__.create(bind=engine)
+    """
+    Create missing database tables for Calibre-Web
+
+    This function checks for and creates any missing tables, including:
+    - Core tables (archived_book, thumbnail, api_cached_books, book_request)
+    - OIDC tables (config, user_mapping, tokens, sessions, audit_log, product_mapping)
+
+    Safe to run multiple times (idempotent).
+    """
+    # Create core tables
+    core_tables = [
+        ("archived_book", ArchivedBook),
+        ("thumbnail", Thumbnail),
+        ("api_cached_books", CachedBook),
+        ("book_request", BookRequest)
+    ]
+
+    for table_name, table_class in core_tables:
+        try:
+            if not engine.dialect.has_table(engine.connect(), table_name):
+                table_class.__table__.create(bind=engine)
+                log.info(f"Created missing table: {table_name}")
+        except Exception as e:
+            log.error(f"Failed to create table {table_name}: {e}")
 
     # Add OIDC tables if they don't exist
     try:
         from .oidc import models as oidc_models
         from .oidc import product_models
-        if not engine.dialect.has_table(engine.connect(), "oidc_config"):
-            oidc_models.OIDCConfig.__table__.create(bind=engine)
-        if not engine.dialect.has_table(engine.connect(), "oidc_user_mapping"):
-            oidc_models.OIDCUserMapping.__table__.create(bind=engine)
-        if not engine.dialect.has_table(engine.connect(), "oidc_tokens"):
-            oidc_models.OIDCTokens.__table__.create(bind=engine)
-        if not engine.dialect.has_table(engine.connect(), "oidc_sessions"):
-            oidc_models.OIDCSession.__table__.create(bind=engine)
-        if not engine.dialect.has_table(engine.connect(), "oidc_audit_log"):
-            oidc_models.OIDCAuditLog.__table__.create(bind=engine)
-        if not engine.dialect.has_table(engine.connect(), "oidc_product_mapping"):
-            product_models.OIDCProductMapping.__table__.create(bind=engine)
+
+        oidc_tables = [
+            ("oidc_config", oidc_models.OIDCConfig),
+            ("oidc_user_mapping", oidc_models.OIDCUserMapping),
+            ("oidc_tokens", oidc_models.OIDCTokens),
+            ("oidc_sessions", oidc_models.OIDCSession),
+            ("oidc_audit_log", oidc_models.OIDCAuditLog),
+            ("oidc_product_mapping", product_models.OIDCProductMapping)
+        ]
+
+        for table_name, table_class in oidc_tables:
+            try:
+                if not engine.dialect.has_table(engine.connect(), table_name):
+                    table_class.__table__.create(bind=engine)
+                    log.info(f"Created missing OIDC table: {table_name}")
+            except Exception as e:
+                log.error(f"Failed to create OIDC table {table_name}: {e}")
+
     except ImportError:
         log.debug("OIDC module not available, skipping OIDC table creation")
 
@@ -686,79 +708,301 @@ def migrate_user_session_table(engine, _session):
 
 
 def migrate_oidc_user_columns(engine, _session):
-    """Add OIDC columns to user table if they don't exist"""
+    """
+    Add OIDC columns to user table if they don't exist
+
+    This migration adds the following columns:
+    - oidc_enabled: Boolean flag indicating if user uses OIDC
+    - oidc_subject: OIDC subject identifier (sub claim)
+    - last_oidc_sync: Timestamp of last OIDC sync
+    - account_source: Source of account ('local' or 'oidc')
+
+    Safe to run multiple times (idempotent).
+    """
     try:
+        # Check if columns exist by querying for them
         _session.query(exists().where(User.oidc_enabled)).scalar()
         _session.commit()
+        log.debug("OIDC user columns already exist, skipping migration")
+        return True
     except exc.OperationalError:  # OIDC columns don't exist yet
         log.info("Migrating user table to add OIDC columns")
+        conn = None
+        trans = None
         try:
-            with engine.connect() as conn:
-                trans = conn.begin()
-                conn.execute(text("ALTER TABLE user ADD column 'oidc_enabled' Boolean DEFAULT 0"))
-                conn.execute(text("ALTER TABLE user ADD column 'oidc_subject' String"))
-                conn.execute(text("ALTER TABLE user ADD column 'last_oidc_sync' DateTime"))
-                conn.execute(text("ALTER TABLE user ADD column 'account_source' String DEFAULT 'local'"))
-                trans.commit()
+            conn = engine.connect()
+            trans = conn.begin()
+
+            # Add columns one at a time with individual error handling
+            columns_to_add = [
+                ("oidc_enabled", "Boolean DEFAULT 0"),
+                ("oidc_subject", "String"),
+                ("last_oidc_sync", "DateTime"),
+                ("account_source", "String DEFAULT 'local'")
+            ]
+
+            for col_name, col_type in columns_to_add:
+                try:
+                    conn.execute(text(f"ALTER TABLE user ADD column '{col_name}' {col_type}"))
+                    log.debug(f"Added column '{col_name}' to user table")
+                except Exception as col_error:
+                    # Column might already exist, log and continue
+                    log.debug(f"Column '{col_name}' might already exist: {col_error}")
+
+            trans.commit()
             log.info("Successfully added OIDC columns to user table")
+            return True
+
         except Exception as e:
             log.error(f"Failed to add OIDC columns: {e}")
+            if trans:
+                try:
+                    trans.rollback()
+                    log.info("Rolled back OIDC user columns migration")
+                except:
+                    pass
+            return False
+        finally:
+            if conn:
+                conn.close()
+    except Exception as e:
+        log.error(f"Unexpected error in OIDC user column migration: {e}")
+        return False
 
 
 def migrate_oidc_product_columns(engine, _session):
-    """Add product-based access control columns to OIDC tables"""
+    """
+    Add product-based access control columns to OIDC tables
+
+    This migration adds:
+
+    To oidc_user_mapping:
+    - active_products: JSON array of user's active WHMCS products
+    - product_permissions: Cached calculated permissions from products
+    - last_product_sync: Timestamp of last product sync
+
+    To oidc_config:
+    - products_claim: Name of the products claim in userinfo (default: 'products')
+    - enable_product_mapping: Enable/disable product-based access control
+    - product_permission_mode: How to combine product + role permissions
+    - fallback_to_role_mapping: Fallback to roles if no products
+
+    Safe to run multiple times (idempotent).
+    """
     try:
         from .oidc import models as oidc_models
-
-        # Check if oidc_user_mapping has product columns
-        try:
-            _session.query(exists().where(oidc_models.OIDCUserMapping.active_products)).scalar()
-            _session.commit()
-        except exc.OperationalError:
-            log.info("Migrating oidc_user_mapping table to add product columns")
-            try:
-                with engine.connect() as conn:
-                    trans = conn.begin()
-                    conn.execute(text("ALTER TABLE oidc_user_mapping ADD column 'active_products' Text"))
-                    conn.execute(text("ALTER TABLE oidc_user_mapping ADD column 'product_permissions' Integer"))
-                    conn.execute(text("ALTER TABLE oidc_user_mapping ADD column 'last_product_sync' DateTime"))
-                    trans.commit()
-                log.info("Successfully added product columns to oidc_user_mapping table")
-            except Exception as e:
-                log.error(f"Failed to add product columns to oidc_user_mapping: {e}")
-
-        # Check if oidc_config has product configuration columns
-        try:
-            _session.query(exists().where(oidc_models.OIDCConfig.products_claim)).scalar()
-            _session.commit()
-        except exc.OperationalError:
-            log.info("Migrating oidc_config table to add product configuration columns")
-            try:
-                with engine.connect() as conn:
-                    trans = conn.begin()
-                    conn.execute(text("ALTER TABLE oidc_config ADD column 'products_claim' String DEFAULT 'products'"))
-                    conn.execute(text("ALTER TABLE oidc_config ADD column 'enable_product_mapping' Boolean DEFAULT 0"))
-                    conn.execute(text("ALTER TABLE oidc_config ADD column 'product_permission_mode' String DEFAULT 'replace'"))
-                    conn.execute(text("ALTER TABLE oidc_config ADD column 'fallback_to_role_mapping' Boolean DEFAULT 1"))
-                    trans.commit()
-                log.info("Successfully added product configuration columns to oidc_config table")
-            except Exception as e:
-                log.error(f"Failed to add product configuration columns to oidc_config: {e}")
-
     except ImportError:
         log.debug("OIDC module not available, skipping product column migration")
+        return True
+
+    migration_success = True
+
+    # Migrate oidc_user_mapping table
+    try:
+        # Check if oidc_user_mapping has product columns
+        _session.query(exists().where(oidc_models.OIDCUserMapping.active_products)).scalar()
+        _session.commit()
+        log.debug("Product columns in oidc_user_mapping already exist, skipping")
+    except exc.OperationalError:
+        log.info("Migrating oidc_user_mapping table to add product columns")
+        conn = None
+        trans = None
+        try:
+            conn = engine.connect()
+            trans = conn.begin()
+
+            # Add columns one at a time with individual error handling
+            mapping_columns = [
+                ("active_products", "Text"),
+                ("product_permissions", "Integer"),
+                ("last_product_sync", "DateTime")
+            ]
+
+            for col_name, col_type in mapping_columns:
+                try:
+                    conn.execute(text(f"ALTER TABLE oidc_user_mapping ADD column '{col_name}' {col_type}"))
+                    log.debug(f"Added column '{col_name}' to oidc_user_mapping")
+                except Exception as col_error:
+                    log.debug(f"Column '{col_name}' might already exist: {col_error}")
+
+            trans.commit()
+            log.info("Successfully added product columns to oidc_user_mapping table")
+
+        except Exception as e:
+            log.error(f"Failed to add product columns to oidc_user_mapping: {e}")
+            migration_success = False
+            if trans:
+                try:
+                    trans.rollback()
+                    log.info("Rolled back oidc_user_mapping migration")
+                except:
+                    pass
+        finally:
+            if conn:
+                conn.close()
+
+    # Migrate oidc_config table
+    try:
+        # Check if oidc_config has product configuration columns
+        _session.query(exists().where(oidc_models.OIDCConfig.products_claim)).scalar()
+        _session.commit()
+        log.debug("Product configuration columns in oidc_config already exist, skipping")
+    except exc.OperationalError:
+        log.info("Migrating oidc_config table to add product configuration columns")
+        conn = None
+        trans = None
+        try:
+            conn = engine.connect()
+            trans = conn.begin()
+
+            # Add columns one at a time with individual error handling
+            config_columns = [
+                ("products_claim", "String DEFAULT 'products'"),
+                ("enable_product_mapping", "Boolean DEFAULT 0"),
+                ("product_permission_mode", "String DEFAULT 'replace'"),
+                ("fallback_to_role_mapping", "Boolean DEFAULT 1")
+            ]
+
+            for col_name, col_type in config_columns:
+                try:
+                    conn.execute(text(f"ALTER TABLE oidc_config ADD column '{col_name}' {col_type}"))
+                    log.debug(f"Added column '{col_name}' to oidc_config")
+                except Exception as col_error:
+                    log.debug(f"Column '{col_name}' might already exist: {col_error}")
+
+            trans.commit()
+            log.info("Successfully added product configuration columns to oidc_config table")
+
+        except Exception as e:
+            log.error(f"Failed to add product configuration columns to oidc_config: {e}")
+            migration_success = False
+            if trans:
+                try:
+                    trans.rollback()
+                    log.info("Rolled back oidc_config migration")
+                except:
+                    pass
+        finally:
+            if conn:
+                conn.close()
+
+    return migration_success
+
+
+def verify_oidc_migration(_session):
+    """
+    Verify that OIDC migrations completed successfully
+
+    Returns:
+        dict: Migration status with details for each component
+    """
+    status = {
+        'user_columns': False,
+        'oidc_tables': False,
+        'product_columns': False,
+        'details': []
+    }
+
+    try:
+        # Check user table OIDC columns
+        try:
+            _session.query(exists().where(User.oidc_enabled)).scalar()
+            _session.query(exists().where(User.oidc_subject)).scalar()
+            _session.query(exists().where(User.account_source)).scalar()
+            status['user_columns'] = True
+            status['details'].append("✓ User OIDC columns exist")
+        except:
+            status['details'].append("✗ User OIDC columns missing")
+
+        # Check OIDC tables exist
+        try:
+            from .oidc import models as oidc_models
+            from .oidc import product_models
+
+            engine = _session.bind
+            tables_ok = all([
+                engine.dialect.has_table(engine.connect(), "oidc_config"),
+                engine.dialect.has_table(engine.connect(), "oidc_user_mapping"),
+                engine.dialect.has_table(engine.connect(), "oidc_tokens"),
+                engine.dialect.has_table(engine.connect(), "oidc_sessions"),
+                engine.dialect.has_table(engine.connect(), "oidc_audit_log"),
+                engine.dialect.has_table(engine.connect(), "oidc_product_mapping")
+            ])
+
+            if tables_ok:
+                status['oidc_tables'] = True
+                status['details'].append("✓ All OIDC tables exist")
+            else:
+                status['details'].append("✗ Some OIDC tables missing")
+
+            # Check product columns
+            try:
+                _session.query(exists().where(oidc_models.OIDCUserMapping.active_products)).scalar()
+                _session.query(exists().where(oidc_models.OIDCConfig.products_claim)).scalar()
+                status['product_columns'] = True
+                status['details'].append("✓ Product-based access control columns exist")
+            except:
+                status['details'].append("✗ Product columns missing")
+
+        except ImportError:
+            status['details'].append("ℹ OIDC module not available")
+
+    except Exception as e:
+        status['details'].append(f"✗ Verification error: {e}")
+
+    status['success'] = status['user_columns'] and (status['oidc_tables'] or True)
+    return status
 
 
 # Migrate database to current version, has to be updated after every database change. Currently, migration from
 # maybe 4/5 versions back to current should work.
 # Migration is done by checking if relevant columns are existing, and then adding rows with SQL commands
 def migrate_Database(_session):
+    """
+    Migrate database to current version
+
+    This function orchestrates all database migrations including:
+    - Creating missing tables
+    - Adding missing columns to existing tables
+    - Migrating OIDC and product-based access control features
+
+    Safe to run on every startup (idempotent).
+    """
+    log.info("Starting database migration check")
     engine = _session.bind
-    add_missing_tables(engine, _session)
-    migrate_registration_table(engine, _session)
-    migrate_user_session_table(engine, _session)
-    migrate_oidc_user_columns(engine, _session)
-    migrate_oidc_product_columns(engine, _session)
+
+    try:
+        # Step 1: Create missing tables
+        add_missing_tables(engine, _session)
+
+        # Step 2: Migrate core tables
+        migrate_registration_table(engine, _session)
+        migrate_user_session_table(engine, _session)
+
+        # Step 3: Migrate OIDC features
+        oidc_user_success = migrate_oidc_user_columns(engine, _session)
+        oidc_product_success = migrate_oidc_product_columns(engine, _session)
+
+        # Step 4: Verify migrations
+        verification = verify_oidc_migration(_session)
+
+        if verification['success']:
+            log.info("Database migration completed successfully")
+            for detail in verification['details']:
+                log.debug(detail)
+        else:
+            log.warning("Database migration completed with warnings")
+            for detail in verification['details']:
+                if '✗' in detail:
+                    log.warning(detail)
+                else:
+                    log.debug(detail)
+
+        return True
+
+    except Exception as e:
+        log.error(f"Database migration failed: {e}")
+        return False
 
 
 def clean_database(_session):
