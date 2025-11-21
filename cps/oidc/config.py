@@ -1,0 +1,294 @@
+# -*- coding: utf-8 -*-
+
+#  This file is part of the Calibre-Web (https://github.com/janeczku/calibre-web)
+#    Copyright (C) 2025 OzzieIsaacs
+#
+#  This program is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  This program is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with this program. If not, see <http://www.gnu.org/licenses/>.
+
+"""
+OIDC Configuration Management
+"""
+
+import json
+import requests
+from datetime import datetime, timezone
+from cryptography.fernet import Fernet
+from .. import ub, config, logger
+from .models import OIDCConfig as OIDCConfigModel
+
+log = logger.create()
+
+
+class OIDCConfig:
+    """OIDC Configuration Manager"""
+
+    def __init__(self, db_config=None):
+        """
+        Initialize OIDC configuration
+
+        Args:
+            db_config: OIDCConfigModel instance from database
+        """
+        if db_config:
+            self.id = db_config.id
+            self.provider_name = db_config.provider_name
+            self.enabled = db_config.enabled
+            self.issuer_url = db_config.issuer_url
+            self.authorization_endpoint = db_config.authorization_endpoint
+            self.token_endpoint = db_config.token_endpoint
+            self.userinfo_endpoint = db_config.userinfo_endpoint
+            self.jwks_uri = db_config.jwks_uri
+            self.end_session_endpoint = db_config.end_session_endpoint
+            self.client_id = db_config.client_id
+            self.client_secret = self._decrypt_secret(db_config.client_secret_encrypted)
+            self.redirect_uri = db_config.redirect_uri
+            self.post_logout_redirect_uri = db_config.post_logout_redirect_uri
+            self.scopes = db_config.scopes.split() if db_config.scopes else ['openid', 'profile', 'email']
+            self.auto_provision_users = db_config.auto_provision_users
+            self.update_user_on_login = db_config.update_user_on_login
+            self.username_claim = db_config.username_claim
+            self.email_claim = db_config.email_claim
+            self.name_claim = db_config.name_claim
+            self.roles_claim = db_config.roles_claim
+            self.role_mapping = db_config.role_mapping_json or {}
+            self.default_role = db_config.default_role
+            self.require_https = db_config.require_https
+            self.token_endpoint_auth_method = db_config.token_endpoint_auth_method
+            self.webhook_secret = self._decrypt_secret(db_config.webhook_secret_encrypted) if db_config.webhook_secret_encrypted else None
+            self.webhook_enabled = db_config.webhook_enabled
+            self.last_discovery_at = db_config.last_discovery_at
+        else:
+            # Default configuration
+            self.id = None
+            self.provider_name = 'WHMCS'
+            self.enabled = False
+            self.issuer_url = ''
+            self.authorization_endpoint = None
+            self.token_endpoint = None
+            self.userinfo_endpoint = None
+            self.jwks_uri = None
+            self.end_session_endpoint = None
+            self.client_id = ''
+            self.client_secret = ''
+            self.redirect_uri = ''
+            self.post_logout_redirect_uri = ''
+            self.scopes = ['openid', 'profile', 'email', 'roles']
+            self.auto_provision_users = True
+            self.update_user_on_login = True
+            self.username_claim = 'preferred_username'
+            self.email_claim = 'email'
+            self.name_claim = 'name'
+            self.roles_claim = 'roles'
+            self.role_mapping = {}
+            self.default_role = 0
+            self.require_https = True
+            self.token_endpoint_auth_method = 'client_secret_post'
+            self.webhook_secret = None
+            self.webhook_enabled = False
+            self.last_discovery_at = None
+
+    @staticmethod
+    def _get_encryption_key():
+        """Get or generate encryption key for secrets"""
+        # Use config secret key as basis for Fernet key
+        from base64 import urlsafe_b64encode
+        import hashlib
+
+        secret = config.config_calibre_uuid or 'default-secret-key'
+        # Create a valid Fernet key (32 bytes, base64 encoded)
+        key = urlsafe_b64encode(hashlib.sha256(secret.encode()).digest())
+        return key
+
+    def _encrypt_secret(self, secret):
+        """Encrypt a secret value"""
+        if not secret:
+            return None
+        f = Fernet(self._get_encryption_key())
+        return f.encrypt(secret.encode()).decode()
+
+    def _decrypt_secret(self, encrypted_secret):
+        """Decrypt a secret value"""
+        if not encrypted_secret:
+            return None
+        try:
+            f = Fernet(self._get_encryption_key())
+            return f.decrypt(encrypted_secret.encode()).decode()
+        except Exception as e:
+            log.error(f"Failed to decrypt secret: {e}")
+            return None
+
+    def discover_endpoints(self):
+        """
+        Discover OIDC endpoints from .well-known/openid-configuration
+
+        Returns:
+            tuple: (success: bool, message: str)
+        """
+        if not self.issuer_url:
+            return False, "Issuer URL is required"
+
+        try:
+            discovery_url = f"{self.issuer_url.rstrip('/')}/.well-known/openid-configuration"
+            log.info(f"Discovering OIDC configuration from {discovery_url}")
+
+            response = requests.get(discovery_url, timeout=10)
+            response.raise_for_status()
+
+            config_data = response.json()
+
+            # Update endpoints from discovery
+            self.authorization_endpoint = config_data.get('authorization_endpoint')
+            self.token_endpoint = config_data.get('token_endpoint')
+            self.userinfo_endpoint = config_data.get('userinfo_endpoint')
+            self.jwks_uri = config_data.get('jwks_uri')
+            self.end_session_endpoint = config_data.get('end_session_endpoint')
+            self.last_discovery_at = datetime.now(timezone.utc)
+
+            log.info("OIDC endpoints discovered successfully")
+            return True, "OIDC configuration discovered successfully"
+
+        except requests.exceptions.RequestException as e:
+            log.error(f"Failed to discover OIDC configuration: {e}")
+            return False, f"Failed to discover OIDC configuration: {str(e)}"
+        except Exception as e:
+            log.error(f"Error during OIDC discovery: {e}")
+            return False, f"Error during OIDC discovery: {str(e)}"
+
+    def save(self):
+        """
+        Save configuration to database
+
+        Returns:
+            tuple: (success: bool, message: str)
+        """
+        try:
+            # Get or create config record
+            db_config = ub.session.query(OIDCConfigModel).filter_by(
+                provider_name=self.provider_name
+            ).first()
+
+            if not db_config:
+                db_config = OIDCConfigModel()
+                db_config.provider_name = self.provider_name
+
+            # Update fields
+            db_config.enabled = self.enabled
+            db_config.issuer_url = self.issuer_url
+            db_config.authorization_endpoint = self.authorization_endpoint
+            db_config.token_endpoint = self.token_endpoint
+            db_config.userinfo_endpoint = self.userinfo_endpoint
+            db_config.jwks_uri = self.jwks_uri
+            db_config.end_session_endpoint = self.end_session_endpoint
+            db_config.client_id = self.client_id
+            db_config.client_secret_encrypted = self._encrypt_secret(self.client_secret)
+            db_config.redirect_uri = self.redirect_uri
+            db_config.post_logout_redirect_uri = self.post_logout_redirect_uri
+            db_config.scopes = ' '.join(self.scopes)
+            db_config.auto_provision_users = self.auto_provision_users
+            db_config.update_user_on_login = self.update_user_on_login
+            db_config.username_claim = self.username_claim
+            db_config.email_claim = self.email_claim
+            db_config.name_claim = self.name_claim
+            db_config.roles_claim = self.roles_claim
+            db_config.role_mapping_json = self.role_mapping
+            db_config.default_role = self.default_role
+            db_config.require_https = self.require_https
+            db_config.token_endpoint_auth_method = self.token_endpoint_auth_method
+            db_config.webhook_secret_encrypted = self._encrypt_secret(self.webhook_secret) if self.webhook_secret else None
+            db_config.webhook_enabled = self.webhook_enabled
+            db_config.last_discovery_at = self.last_discovery_at
+            db_config.updated_at = datetime.now(timezone.utc)
+
+            if not self.id:
+                ub.session.add(db_config)
+
+            ub.session.commit()
+            self.id = db_config.id
+
+            log.info(f"OIDC configuration saved successfully for provider {self.provider_name}")
+            return True, "Configuration saved successfully"
+
+        except Exception as e:
+            ub.session.rollback()
+            log.error(f"Failed to save OIDC configuration: {e}")
+            return False, f"Failed to save configuration: {str(e)}"
+
+    def validate(self):
+        """
+        Validate configuration
+
+        Returns:
+            tuple: (valid: bool, errors: list)
+        """
+        errors = []
+
+        if not self.issuer_url:
+            errors.append("Issuer URL is required")
+
+        if not self.client_id:
+            errors.append("Client ID is required")
+
+        if not self.client_secret:
+            errors.append("Client Secret is required")
+
+        if not self.redirect_uri:
+            errors.append("Redirect URI is required")
+
+        if self.require_https:
+            if self.issuer_url and not self.issuer_url.startswith('https://'):
+                errors.append("Issuer URL must use HTTPS")
+            if self.redirect_uri and not self.redirect_uri.startswith('https://'):
+                errors.append("Redirect URI must use HTTPS")
+
+        if not self.authorization_endpoint or not self.token_endpoint:
+            errors.append("OIDC endpoints not discovered. Click 'Discover Configuration' button.")
+
+        return len(errors) == 0, errors
+
+
+def get_oidc_config(provider_name='WHMCS'):
+    """
+    Get OIDC configuration from database
+
+    Args:
+        provider_name: Name of the OIDC provider
+
+    Returns:
+        OIDCConfig instance or None
+    """
+    try:
+        db_config = ub.session.query(OIDCConfigModel).filter_by(
+            provider_name=provider_name
+        ).first()
+
+        if db_config:
+            return OIDCConfig(db_config)
+        else:
+            log.warning(f"No OIDC configuration found for provider {provider_name}")
+            return None
+
+    except Exception as e:
+        log.error(f"Failed to load OIDC configuration: {e}")
+        return None
+
+
+def is_oidc_enabled():
+    """
+    Check if OIDC authentication is enabled
+
+    Returns:
+        bool
+    """
+    oidc_config = get_oidc_config()
+    return oidc_config is not None and oidc_config.enabled

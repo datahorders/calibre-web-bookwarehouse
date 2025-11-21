@@ -282,8 +282,16 @@ def render_adv_search_results(term, offset=None, order=None, limit=None):
         page = (offset // limit) + 1 if offset and limit else 1
         page_size = limit or 20
 
-        # Call API with field-specific search
-        result = calibre_db.backend.search_books(query=None, page=page, limit=page_size, title=title, author=author)
+        # Build search query from title and author
+        query_parts = []
+        if title:
+            query_parts.append(title)
+        if author:
+            query_parts.append(author)
+        search_query = " ".join(query_parts)
+
+        # Call API with combined search query
+        result = calibre_db.backend.search_books(query=search_query, page=page, limit=page_size)
 
         if result and result.get('success'):
             from .api_db import APIBook

@@ -258,6 +258,16 @@ class User(UserBase, Base):
     view_settings = Column(JSON, default={})
     kobo_only_shelves_sync = Column(Integer, default=0)
 
+    # OIDC Integration fields
+    oidc_enabled = Column(Boolean, default=False)
+    oidc_subject = Column(String(256))  # Denormalized for quick lookup
+    last_oidc_sync = Column(DateTime)
+    account_source = Column(String(32), default='local')  # local, oidc, oauth, ldap
+
+    # OIDC relationships
+    oidc_mapping = relationship('OIDCUserMapping', back_populates='user', uselist=False)
+    oidc_tokens = relationship('OIDCTokens', back_populates='user', uselist=False)
+
 
 if oauth_support:
     class OAuth(OAuthConsumerMixin, Base):

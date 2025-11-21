@@ -425,7 +425,10 @@ def render_books_list(data, sort_param, book_id, page):
                 sort_order='asc'
             )
 
+            log.debug(f"Advanced search API result: {result}")
+
             if not result or 'books' not in result:
+                log.warning(f"No results from API. Result: {result}")
                 entries = []
                 total = 0
             else:
@@ -441,14 +444,39 @@ def render_books_list(data, sort_param, book_id, page):
                     result_obj.Books = book
                     entries.append(result_obj)
 
-                # Get total from pagination
-                pagination_data = result.get('pagination', {})
-                total = pagination_data.get('total', 0) if pagination_data else result.get('total', 0)
+                # Get total from result (api_backend already extracts it from pagination)
+                total = result.get('total', len(books))
+                log.debug(f"Advanced search: Found {len(books)} books, total={total}")
 
             pagination = Pagination(page, config.config_books_per_page, total)
 
+            # Format search term for display
+            search_terms = []
+            if term.get('title'):
+                search_terms.append(f"Title: {term.get('title')}")
+            if term.get('authors'):
+                search_terms.append(f"Author: {term.get('authors')}")
+            if term.get('series'):
+                search_terms.append(f"Series: {term.get('series')}")
+            if term.get('publisher'):
+                search_terms.append(f"Publisher: {term.get('publisher')}")
+            if term.get('tag'):
+                search_terms.append(f"Tag: {term.get('tag')}")
+            if term.get('genre'):
+                search_terms.append(f"Genre: {term.get('genre')}")
+            if term.get('language'):
+                search_terms.append(f"Language: {term.get('language')}")
+            if term.get('format'):
+                search_terms.append(f"Format: {term.get('format')}")
+            if term.get('min_rating'):
+                search_terms.append(f"Min Rating: {term.get('min_rating')}")
+            if term.get('has_cover'):
+                search_terms.append(f"Has Cover: {term.get('has_cover')}")
+
+            formatted_searchterm = ", ".join(search_terms) if search_terms else "All Books"
+
             return render_title_template('search.html',
-                                       adv_searchterm=term,
+                                       adv_searchterm=formatted_searchterm,
                                        entries=entries,
                                        result_count=total,
                                        title=_("Advanced Search"),
