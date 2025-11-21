@@ -2061,8 +2061,11 @@ def render_login(username="", password=""):
         next_url = url_for("web.index")
 
     # Check if OIDC is enabled
-    from .oidc.config import is_oidc_enabled
-    oidc_enabled = is_oidc_enabled()
+    try:
+        from .oidc.config import is_oidc_enabled
+        oidc_enabled = is_oidc_enabled()
+    except Exception:
+        oidc_enabled = False
 
     return render_title_template('login.html',
                                  title=_("Login"),

@@ -290,5 +290,9 @@ def is_oidc_enabled():
     Returns:
         bool
     """
-    oidc_config = get_oidc_config()
-    return oidc_config is not None and oidc_config.enabled
+    try:
+        oidc_config = get_oidc_config()
+        return oidc_config is not None and oidc_config.enabled
+    except Exception:
+        # OIDC tables might not exist yet, return False
+        return False

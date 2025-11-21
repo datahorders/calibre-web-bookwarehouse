@@ -108,7 +108,7 @@ class OIDCUserMapping(ub.Base):
     link_status = Column(String(32), default='active')  # active, suspended, deleted
 
     # Relationships
-    user = relationship('User', back_populates='oidc_mapping')
+    user = relationship('User')
 
     def __repr__(self):
         return f'<OIDCUserMapping user_id={self.user_id} subject={self.subject}>'
@@ -139,7 +139,7 @@ class OIDCTokens(ub.Base):
     updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     # Relationships
-    user = relationship('User', back_populates='oidc_tokens')
+    user = relationship('User')
 
     def __repr__(self):
         return f'<OIDCTokens user_id={self.user_id}>'

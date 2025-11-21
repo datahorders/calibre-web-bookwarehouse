@@ -258,15 +258,11 @@ class User(UserBase, Base):
     view_settings = Column(JSON, default={})
     kobo_only_shelves_sync = Column(Integer, default=0)
 
-    # OIDC Integration fields
+    # OIDC Integration fields (nullable to support migration)
     oidc_enabled = Column(Boolean, default=False)
-    oidc_subject = Column(String(256))  # Denormalized for quick lookup
+    oidc_subject = Column(String(256))
     last_oidc_sync = Column(DateTime)
-    account_source = Column(String(32), default='local')  # local, oidc, oauth, ldap
-
-    # OIDC relationships
-    oidc_mapping = relationship('OIDCUserMapping', back_populates='user', uselist=False)
-    oidc_tokens = relationship('OIDCTokens', back_populates='user', uselist=False)
+    account_source = Column(String(32), default='local')
 
 
 if oauth_support:
@@ -642,6 +638,22 @@ def add_missing_tables(engine, _session):
     if not engine.dialect.has_table(engine.connect(), "book_request"):
         BookRequest.__table__.create(bind=engine)
 
+    # Add OIDC tables if they don't exist
+    try:
+        from .oidc import models as oidc_models
+        if not engine.dialect.has_table(engine.connect(), "oidc_config"):
+            oidc_models.OIDCConfig.__table__.create(bind=engine)
+        if not engine.dialect.has_table(engine.connect(), "oidc_user_mapping"):
+            oidc_models.OIDCUserMapping.__table__.create(bind=engine)
+        if not engine.dialect.has_table(engine.connect(), "oidc_tokens"):
+            oidc_models.OIDCTokens.__table__.create(bind=engine)
+        if not engine.dialect.has_table(engine.connect(), "oidc_sessions"):
+            oidc_models.OIDCSession.__table__.create(bind=engine)
+        if not engine.dialect.has_table(engine.connect(), "oidc_audit_log"):
+            oidc_models.OIDCAuditLog.__table__.create(bind=engine)
+    except ImportError:
+        log.debug("OIDC module not available, skipping OIDC table creation")
+
 
 # migrate all settings missing in registration table
 def migrate_registration_table(engine, _session):
@@ -670,6 +682,26 @@ def migrate_user_session_table(engine, _session):
             trans.commit()
 
 
+def migrate_oidc_user_columns(engine, _session):
+    """Add OIDC columns to user table if they don't exist"""
+    try:
+        _session.query(exists().where(User.oidc_enabled)).scalar()
+        _session.commit()
+    except exc.OperationalError:  # OIDC columns don't exist yet
+        log.info("Migrating user table to add OIDC columns")
+        try:
+            with engine.connect() as conn:
+                trans = conn.begin()
+                conn.execute(text("ALTER TABLE user ADD column 'oidc_enabled' Boolean DEFAULT 0"))
+                conn.execute(text("ALTER TABLE user ADD column 'oidc_subject' String"))
+                conn.execute(text("ALTER TABLE user ADD column 'last_oidc_sync' DateTime"))
+                conn.execute(text("ALTER TABLE user ADD column 'account_source' String DEFAULT 'local'"))
+                trans.commit()
+            log.info("Successfully added OIDC columns to user table")
+        except Exception as e:
+            log.error(f"Failed to add OIDC columns: {e}")
+
+
 # Migrate database to current version, has to be updated after every database change. Currently, migration from
 # maybe 4/5 versions back to current should work.
 # Migration is done by checking if relevant columns are existing, and then adding rows with SQL commands
@@ -678,6 +710,7 @@ def migrate_Database(_session):
     add_missing_tables(engine, _session)
     migrate_registration_table(engine, _session)
     migrate_user_session_table(engine, _session)
+    migrate_oidc_user_columns(engine, _session)
 
 
 def clean_database(_session):
@@ -836,8 +869,4 @@ def session_commit(success=None, _session=None):
         log.error_or_exception(e)
     return ""
 
-# Import OIDC models after User model is defined to resolve relationships
-try:
-    from .oidc import models as oidc_models  # noqa: F401
-except ImportError:
-    pass  # OIDC module not available
+
