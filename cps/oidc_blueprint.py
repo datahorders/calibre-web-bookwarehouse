@@ -22,7 +22,7 @@ Flask routes for OIDC login, callback, and logout
 """
 
 from flask import Blueprint, request, redirect, url_for, flash, session as flask_session
-from flask_login import login_user, logout_user, login_required, current_user
+from .cw_login import login_user, logout_user, login_required, current_user
 from datetime import datetime, timezone, timedelta
 from flask_babel import gettext as _
 

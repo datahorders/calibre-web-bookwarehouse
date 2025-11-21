@@ -835,3 +835,9 @@ def session_commit(success=None, _session=None):
         s.rollback()
         log.error_or_exception(e)
     return ""
+
+# Import OIDC models after User model is defined to resolve relationships
+try:
+    from .oidc import models as oidc_models  # noqa: F401
+except ImportError:
+    pass  # OIDC module not available
