@@ -71,20 +71,67 @@ cps/main.py                  # Blueprint registration
 - `last_oidc_sync` (DATETIME) - Last sync timestamp
 - `account_source` (VARCHAR) - Auth method (local/oidc/oauth/ldap)
 
-## Configuration
+## Installation & Upgrade
 
-### 1. Run Database Migration
+### Prerequisites
+
+- Calibre-Web installation on OIDC branch
+- Database backup (recommended)
+- Application stopped during migration
+
+### Quick Start
+
+**Option 1: Standalone Migration Script (Recommended)**
+
+```bash
+# Stop Calibre-Web first
+sudo systemctl stop calibre-web
+
+# Run migration from Calibre-Web root directory
+cd /path/to/calibre-web
+python migrate_oidc.py
+
+# Start Calibre-Web
+sudo systemctl start calibre-web
+```
+
+**Option 2: Via Admin UI**
+
+1. Start Calibre-Web
+2. Login as admin
+3. Navigate to Admin Panel
+4. POST to `/admin/oidc-migrate`
+
+**Option 3: Python Console**
 
 ```python
 from cps import ub
 from cps.oidc.migration import upgrade_database
 
 success, message = upgrade_database(ub.session)
+print(f"Migration {'succeeded' if success else 'failed'}: {message}")
 ```
 
-Or via admin UI: `/admin/oidc-migrate` (POST)
+### Migration Script Options
 
-### 2. Configure WHMCS OIDC Provider
+```bash
+# Preview changes without applying
+python migrate_oidc.py --dry-run
+
+# Reset OIDC tables (destroys existing data)
+python migrate_oidc.py --force
+
+# Show help
+python migrate_oidc.py --help
+```
+
+The migration script is **idempotent** - safe to run multiple times.
+
+## Configuration
+
+After running the database migration, configure OIDC authentication:
+
+### 1. Configure WHMCS OIDC Provider
 
 In WHMCS Admin Panel:
 1. System Settings → OAuth Providers
@@ -94,7 +141,7 @@ In WHMCS Admin Panel:
    - Redirect URI: `https://your-calibre.com/oidc/callback`
    - Scopes: `openid profile email roles`
 
-### 3. Configure Calibre-Web
+### 2. Configure Calibre-Web
 
 Admin Panel → OIDC Configuration (`/admin/oidc-config`):
 
@@ -107,7 +154,7 @@ Redirect URI: https://your-calibre.com/oidc/callback
 Click "Discover Configuration" to auto-fill endpoints
 ```
 
-### 4. Configure Role Mapping
+### 3. Configure Role Mapping
 
 Map WHMCS roles to Calibre-Web permissions:
 
@@ -125,7 +172,7 @@ Role values are bit-flags from `cps/constants.py`:
 - ROLE_VIEWER = 256
 - etc.
 
-### 5. Enable OIDC
+### 4. Enable OIDC
 
 Check "Enable OIDC Authentication" and save.
 
