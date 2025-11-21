@@ -10,7 +10,8 @@ Complete guide for setting up OpenID Connect (OIDC) authentication with WHMCS in
 - [Part 2: Calibre-Web Configuration](#part-2-calibre-web-configuration)
 - [Part 3: Testing the Integration](#part-3-testing-the-integration)
 - [Part 4: Role Mapping](#part-4-role-mapping)
-- [Part 5: Troubleshooting](#part-5-troubleshooting)
+- [Part 5: Product-Based Access Control](#part-5-product-based-access-control)
+- [Part 6: Troubleshooting](#part-6-troubleshooting)
 - [Security Considerations](#security-considerations)
 - [Advanced Configuration](#advanced-configuration)
 
@@ -24,7 +25,9 @@ This integration allows users to authenticate to Calibre-Web using their WHMCS a
 - New users are automatically created in Calibre-Web
 - User information is synced from WHMCS on each login
 - WHMCS roles are mapped to Calibre-Web permissions
+- **WHMCS products/subscriptions control access levels** (NEW!)
 - Existing accounts can be linked to WHMCS accounts
+- Automatic permission updates based on product status
 
 ### Architecture
 
@@ -33,7 +36,11 @@ User Browser → Calibre-Web → WHMCS OAuth2 Server
                      ↓
               [User Provisioning]
                      ↓
+           [Role + Product Mapping]
+                     ↓
               Calibre-Web Database
+                     ↓
+            [Permission Calculation]
 ```
 
 ---
@@ -396,7 +403,462 @@ curl -X POST https://your-calibre-domain.com/oidc/login \
 
 ---
 
-## Part 5: Troubleshooting
+## Part 5: Product-Based Access Control
+
+Product-based access control allows you to grant Calibre-Web permissions based on WHMCS products/subscriptions rather than just roles. This enables tiered access models where different products grant different permission levels.
+
+### Overview
+
+**Use Cases:**
+- **Subscription Tiers**: Premium, Standard, Basic memberships with different access levels
+- **Time-Limited Access**: Automatic permission revocation when subscriptions expire
+- **Product Bundles**: Different product combinations grant different permissions
+- **Trial Periods**: Limited access for trial products
+
+**How It Works:**
+```
+WHMCS User Login
+       ↓
+User has products: ["Premium eBook Access", "Editor Add-on"]
+       ↓
+Product Mapping:
+  - "Premium eBook Access" → Download | Upload | Viewer
+  - "Editor Add-on" → Edit
+       ↓
+Final Permissions: Download | Upload | Viewer | Edit
+```
+
+### Step 1: Install WHMCS Hook for Product Information
+
+WHMCS needs to include product information in the OAuth2 userinfo response. We'll install a custom hook that automatically adds this data.
+
+**1.1: Locate the Hook File**
+
+The WHMCS hook file is included with Calibre-Web:
+
+```
+docs/whmcs/oauth_products.php
+```
+
+**1.2: Install the Hook on Your WHMCS Server**
+
+Copy the hook file to your WHMCS installation:
+
+```bash
+# Method 1: Direct copy (if on same server)
+cp /path/to/calibre-web/docs/whmcs/oauth_products.php \
+   /path/to/whmcs/includes/hooks/oauth_products.php
+
+# Method 2: Using SCP (if on different server)
+scp docs/whmcs/oauth_products.php \
+    user@whmcs-server:/path/to/whmcs/includes/hooks/
+```
+
+**Via FTP/SFTP:**
+1. Download `oauth_products.php` from Calibre-Web docs/whmcs directory
+2. Upload to WHMCS server at: `/includes/hooks/oauth_products.php`
+
+**1.3: Set Proper Permissions**
+
+```bash
+# On your WHMCS server
+chmod 644 /path/to/whmcs/includes/hooks/oauth_products.php
+chown www-data:www-data /path/to/whmcs/includes/hooks/oauth_products.php
+```
+
+Replace `www-data:www-data` with your web server's user/group (may be `apache:apache` or `nginx:nginx`).
+
+**1.4: Verify Hook Installation**
+
+The hook activates automatically. To verify:
+
+1. Log in to **WHMCS Admin Panel**
+2. Navigate to **Utilities → Logs → Module Log**
+3. Look for "OAuth Products Hook" entries (if any errors occur)
+
+Alternatively, test the userinfo endpoint directly (see Step 1.6 below).
+
+**1.5: Hook Functionality**
+
+The hook does the following:
+
+- **Intercepts** OAuth2 userinfo requests
+- **Queries** WHMCS database for user's products/services
+- **Filters** by product status (Active, Suspended by default)
+- **Adds** product information to the userinfo response
+
+**What Information is Included:**
+
+For each product/service:
+- `id`: Product ID (string)
+- `name`: Product name from WHMCS
+- `status`: Current status (Active, Suspended, etc.)
+- `expiry_date`: Next due date (for expiry checking)
+
+**1.6: Test the Hook**
+
+After installation, verify the hook is working:
+
+```bash
+# Step 1: Get an access token via OAuth flow
+# (Log in via Calibre-Web OIDC to get a token)
+
+# Step 2: Test the userinfo endpoint
+curl -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+     https://whmcs.example.com/oauth/userinfo
+```
+
+**Expected UserInfo Format:**
+
+```json
+{
+  "sub": "whmcs_user_123",
+  "email": "user@example.com",
+  "name": "John Doe",
+  "roles": ["client"],
+  "products": [
+    {
+      "id": "15",
+      "name": "Premium eBook Access",
+      "status": "Active",
+      "expiry_date": "2025-12-31"
+    },
+    {
+      "id": "23",
+      "name": "Editor Add-on",
+      "status": "Active",
+      "expiry_date": "2025-12-31"
+    }
+  ]
+}
+```
+
+### Step 2: Enable Product Mapping in Calibre-Web
+
+1. Navigate to **Admin → Authentication → OIDC Configuration**
+
+2. Scroll to **Product-Based Access Control** section
+
+3. Configure the following settings:
+
+   ```
+   Enable Product Mapping: ☑ Enabled
+   Products Claim Name: products
+   Product Permission Mode: replace
+   Fallback to Role Mapping: ☑ Enabled
+   ```
+
+**Product Permission Modes:**
+
+- **replace**: Products override roles completely (use product permissions only)
+- **combine**: Products + Roles combined with OR (additive permissions)
+- **products_only**: Only use products, ignore roles entirely
+
+4. Click **Save Changes**
+
+### Step 3: Configure Product Mappings
+
+Product mappings define which WHMCS products grant which Calibre-Web permissions.
+
+1. Navigate to **Admin → Authentication → Product Mappings**
+
+2. Click **Add Product Mapping**
+
+3. Fill in the product mapping form:
+
+**Example: Premium Subscription**
+
+```
+Provider Name: whmcs
+Product ID: 15
+Product Name: Premium eBook Access
+Product Description: Full access to download, upload, and edit books
+Calibre Permissions:
+  ☑ Admin
+  ☑ Download
+  ☑ Upload
+  ☑ Edit
+  ☑ View
+  ☑ Delete
+Priority: 100
+Require Active Status: ☑ Yes
+Check Expiry Date: ☑ Yes
+```
+
+**Example: Standard Subscription**
+
+```
+Provider Name: whmcs
+Product ID: 12
+Product Name: Standard eBook Access
+Calibre Permissions:
+  ☐ Admin
+  ☑ Download
+  ☑ Upload
+  ☐ Edit
+  ☑ View
+  ☐ Delete
+Priority: 50
+Require Active Status: ☑ Yes
+Check Expiry Date: ☑ Yes
+```
+
+**Example: Trial Access**
+
+```
+Provider Name: whmcs
+Product ID: 8
+Product Name: Trial Access
+Calibre Permissions:
+  ☐ Admin
+  ☑ Download
+  ☐ Upload
+  ☐ Edit
+  ☑ View
+  ☐ Delete
+Priority: 10
+Require Active Status: ☑ Yes
+Check Expiry Date: ☑ Yes
+```
+
+4. Click **Save Mapping**
+
+5. Repeat for all products you want to map
+
+### Step 4: Understanding Priority
+
+When a user has multiple products, priority determines which permissions take precedence.
+
+**Priority Rules:**
+- Higher priority = takes precedence
+- Permissions are combined with OR operation
+- Example:
+  - User has: "Premium Access" (priority 100) + "Trial Access" (priority 10)
+  - Result: Premium permissions (higher priority wins)
+  - If combine mode: Premium OR Trial permissions (union of both)
+
+**Best Practices:**
+- Premium products: 100+
+- Standard products: 50-99
+- Basic products: 20-49
+- Trial products: 1-19
+
+### Step 5: Testing Product-Based Access
+
+**Test 1: User with Single Product**
+
+1. Create a test WHMCS user with "Premium eBook Access" product
+2. Log in to Calibre-Web via OIDC
+3. Verify user has premium permissions (download, upload, edit, view, delete)
+
+**Test 2: User with Multiple Products**
+
+1. Create a test user with both "Premium Access" and "Editor Add-on"
+2. Log in to Calibre-Web
+3. Verify permissions are combined correctly
+
+**Test 3: Expired Product**
+
+1. Set a product's expiry date to the past in WHMCS
+2. User logs in to Calibre-Web
+3. Verify that expired product permissions are NOT granted
+
+**Test 4: Suspended Product**
+
+1. Suspend a product in WHMCS
+2. User logs in to Calibre-Web
+3. Verify permissions are revoked (if "Require Active Status" is enabled)
+
+### Step 6: Webhook Integration (Optional)
+
+For real-time permission updates when products change in WHMCS, configure webhooks.
+
+**Create WHMCS Webhook:**
+
+1. In WHMCS Admin: **Setup → Automation Settings → Webhook Notifications**
+
+2. Create webhook for product events:
+   ```
+   Webhook URL: https://your-calibre-domain.com/oidc/webhook
+   Events:
+     - ServiceStatusChange
+     - ServiceDelete
+     - ServiceEdit
+   ```
+
+3. Configure webhook authentication (recommended):
+   ```
+   Method: HMAC SHA256
+   Secret: [generate-secure-secret]
+   ```
+
+**Configure Calibre-Web Webhook Handler:**
+
+1. Navigate to **Admin → OIDC Configuration**
+
+2. Scroll to **Webhook Settings**:
+   ```
+   Enable Webhooks: ☑ Yes
+   Webhook Secret: [same-as-whmcs-secret]
+   ```
+
+3. Save configuration
+
+**Webhook Flow:**
+```
+WHMCS Product Change
+        ↓
+WHMCS sends webhook to Calibre-Web
+        ↓
+Calibre-Web validates webhook signature
+        ↓
+User permissions recalculated
+        ↓
+User's next request uses updated permissions
+```
+
+### Permission Calculation Examples
+
+**Example 1: Replace Mode (Default)**
+
+```
+User has:
+  - WHMCS Role: "client" → Download | View
+  - Active Product: "Premium Access" → Download | Upload | Edit | View
+
+Mode: replace
+Result: Download | Upload | Edit | View (product overrides role)
+```
+
+**Example 2: Combine Mode**
+
+```
+User has:
+  - WHMCS Role: "client" → Download | View
+  - Active Product: "Editor Add-on" → Edit
+
+Mode: combine
+Result: Download | View | Edit (role + product combined)
+```
+
+**Example 3: Products Only Mode**
+
+```
+User has:
+  - WHMCS Role: "admin" → Full access
+  - Active Product: "Basic Access" → Download | View
+
+Mode: products_only
+Result: Download | View (role ignored completely)
+```
+
+**Example 4: Fallback to Roles**
+
+```
+User has:
+  - WHMCS Role: "client" → Download | View
+  - No active products
+
+Fallback to Role Mapping: Enabled
+Result: Download | View (falls back to role mapping)
+```
+
+**Example 5: No Products, No Fallback**
+
+```
+User has:
+  - WHMCS Role: "client" → Download | View
+  - No active products
+
+Fallback to Role Mapping: Disabled
+Result: No permissions (access denied)
+```
+
+### Database Schema
+
+Product mappings are stored in the `oidc_product_mapping` table:
+
+```sql
+CREATE TABLE oidc_product_mapping (
+    id INTEGER PRIMARY KEY,
+    provider_name VARCHAR(64) NOT NULL,
+    product_id VARCHAR(64) NOT NULL,
+    product_name VARCHAR(256),
+    product_description TEXT,
+    calibre_role INTEGER NOT NULL,
+    priority INTEGER DEFAULT 0,
+    require_active BOOLEAN DEFAULT TRUE,
+    check_expiry BOOLEAN DEFAULT TRUE,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME,
+    UNIQUE(provider_name, product_id)
+);
+```
+
+User product information is cached in `oidc_user_mapping`:
+
+```sql
+ALTER TABLE oidc_user_mapping ADD COLUMN active_products TEXT;
+ALTER TABLE oidc_user_mapping ADD COLUMN product_permissions INTEGER;
+ALTER TABLE oidc_user_mapping ADD COLUMN last_product_sync DATETIME;
+```
+
+### Troubleshooting Product Access
+
+**Issue 1: Products not appearing in userinfo**
+
+**Cause**: WHMCS not configured to include products
+
+**Solution**:
+- Verify WHMCS hook is installed and activated
+- Check WHMCS logs for OAuth2 errors
+- Test userinfo endpoint directly:
+  ```bash
+  curl -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+       https://whmcs.example.com/oauth/userinfo
+  ```
+
+**Issue 2: User has no permissions despite active products**
+
+**Cause**: Product mappings not configured
+
+**Solution**:
+1. Go to Admin → Product Mappings
+2. Verify product IDs match WHMCS product IDs exactly
+3. Check that products are mapped with appropriate permissions
+
+**Issue 3: Expired products still granting access**
+
+**Cause**: "Check Expiry Date" disabled in product mapping
+
+**Solution**:
+1. Edit product mapping
+2. Enable "Check Expiry Date"
+3. User must re-login to refresh permissions
+
+**Issue 4: Webhooks not updating permissions**
+
+**Cause**: Webhook configuration mismatch
+
+**Solution**:
+1. Verify webhook URL is correct and accessible
+2. Check webhook secret matches in both WHMCS and Calibre-Web
+3. Review Calibre-Web logs for webhook errors:
+   ```bash
+   grep "webhook" /var/log/calibre-web.log
+   ```
+
+### Advanced: Custom Permission Logic
+
+For advanced use cases, you can customize permission calculation in:
+
+`cps/oidc/product_mapper.py:calculate_final_permissions()`
+
+This function determines how product permissions, role permissions, and configuration settings combine to produce the final permission set.
+
+---
+
+## Part 6: Troubleshooting
 
 ### Issue 1: "OIDC authentication is not enabled"
 
