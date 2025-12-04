@@ -93,7 +93,13 @@ def add_security_headers(resp):
     default_src = ([host.strip() for host in config.config_trustedhosts.split(',') if host] +
                    ["'self'", "'unsafe-inline'", "'unsafe-eval'"])
     csp = "default-src " + ' '.join(default_src)
-    csp += "; font-src 'self' data:"
+
+    # Allow CDN resources for Bootstrap 5, HTMX, Alpine.js (Phase 1 modernization)
+    csp += "; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com"
+    csp += "; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net"
+    csp += "; style-src-elem 'self' 'unsafe-inline' https://cdn.jsdelivr.net"
+
+    csp += "; font-src 'self' data: https://cdn.jsdelivr.net"
     if request.endpoint == "web.read_book":
         csp += " blob: "
     csp += "; img-src 'self'"
@@ -102,7 +108,7 @@ def add_security_headers(resp):
     # API backend covers are proxied through Calibre-Web, so no external domain needed
     csp += " data:"
     if request.endpoint == "web.read_book":
-        csp += " blob: ; style-src-elem 'self' blob: 'unsafe-inline'"
+        csp += " blob:"
     csp += "; object-src 'none';"
     resp.headers['Content-Security-Policy'] = csp
     resp.headers['X-Content-Type-Options'] = 'nosniff'
@@ -396,12 +402,60 @@ def render_books_list(data, sort_param, book_id, page):
         offset = int(int(config.config_books_per_page) * (page - 1))
         return render_search_results(term, offset, order, config.config_books_per_page)
     elif data == "advsearch":
-        # API backend doesn't support advanced search
-        if config.config_use_api_backend:
-            flash(_("Advanced search is not supported with the API backend. Please use the simple search."), category="error")
-            return redirect(url_for('search.simple_search'))
         term = json.loads(flask_session.get('query', '{}'))
         offset = int(int(config.config_books_per_page) * (page - 1))
+
+        # API backend uses backend.list_books() with filter parameters
+        if config.config_use_api_backend:
+            # Extract parameters from the session
+            result = calibre_db.backend.list_books(
+                page=page,
+                limit=config.config_books_per_page,
+                author=term.get('authors'),
+                title=term.get('title'),
+                series=term.get('series'),
+                publisher=term.get('publisher'),
+                language=term.get('language'),
+                format=term.get('format'),
+                tag=term.get('tag'),
+                genre=term.get('genre'),
+                min_rating=term.get('min_rating'),
+                has_cover=term.get('has_cover'),
+                sort_by='title',  # Default sort
+                sort_order='asc'
+            )
+
+            if not result or 'books' not in result:
+                entries = []
+                total = 0
+            else:
+                # Convert API books to APIBook objects
+                from .api_db import APIBook
+                books = [APIBook(book_data) for book_data in result.get('books', [])]
+
+                # Wrap in Result object for template compatibility
+                Result = type('Result', (), {})
+                entries = []
+                for book in books:
+                    result_obj = Result()
+                    result_obj.Books = book
+                    entries.append(result_obj)
+
+                # Get total from pagination
+                pagination_data = result.get('pagination', {})
+                total = pagination_data.get('total', 0) if pagination_data else result.get('total', 0)
+
+            pagination = Pagination(page, config.config_books_per_page, total)
+
+            return render_title_template('search.html',
+                                       adv_searchterm=term,
+                                       entries=entries,
+                                       result_count=total,
+                                       title=_("Advanced Search"),
+                                       page="search",
+                                       pagination=pagination)
+
+        # Local database advanced search
         return render_adv_search_results(term, offset, order, config.config_books_per_page)
     else:
         website = data or "newest"
@@ -425,10 +479,27 @@ def render_books_list(data, sort_param, book_id, page):
 
 def render_discover_books(book_id):
     if current_user.check_visibility(constants.SIDEBAR_RANDOM):
-        entries, __, ___ = calibre_db.fill_indexpage(1, 0, db.Books, True, [func.randomblob(2)],
-                                                            join_archive_read=True,
-                                                            config_read_column=config.config_read_column)
-        pagination = Pagination(1, config.config_books_per_page, config.config_books_per_page)
+        import random
+        # Fetch multiple pages of books to have a larger pool for randomization
+        # Fetch 20 pages worth of books (e.g., 400 books if 20 per page)
+        num_pages_to_fetch = 20
+        all_entries = []
+
+        for page_num in range(1, num_pages_to_fetch + 1):
+            entries, __, ___ = calibre_db.fill_indexpage(page_num, 0, db.Books, True, None,
+                                                                join_archive_read=True,
+                                                                config_read_column=config.config_read_column)
+            if entries:
+                all_entries.extend(entries)
+            else:
+                break  # No more books available
+
+        # Shuffle the entire pool
+        random.shuffle(all_entries)
+        # Show only one page worth of the shuffled results
+        entries = all_entries[:config.config_books_per_page]
+        pagination = Pagination(1, config.config_books_per_page, len(entries))
+
         return render_title_template('index.html', random=false(), entries=entries, pagination=pagination, id=book_id,
                                      title=_("Discover (Random Books)"), page="discover")
     else:
@@ -706,21 +777,21 @@ def render_category_books(page, book_id, order):
         if book_id == '-1':
             abort(404)  # API doesn't support "none" category filter
 
-        # Get the category name by searching the categories list
-        category_name = _("Unknown Category")
-        categories_result = calibre_db.backend.list_categories(page=1, limit=100)
-        if categories_result.get('success'):
-            for cat in categories_result.get('categories', []):
-                if str(cat.get('id')) == str(book_id):
-                    category_name = cat.get('name', category_name)
+        # Get the genre name by searching the genres list
+        genre_name = _("Unknown Category")
+        genres_result = calibre_db.backend.list_genres()
+        if genres_result.get('success'):
+            for genre in genres_result.get('genres', []):
+                if str(genre.get('id')) == str(book_id):
+                    genre_name = genre.get('name', genre_name)
                     break
 
-        # Fetch books from API filtered by category
+        # Fetch books from API filtered by genre
         page_size = config.config_books_per_page or 20
         result = calibre_db.backend.list_books(
             page=page,
             limit=page_size,
-            category=book_id
+            genre=book_id
         )
 
         if result and result.get('success'):
@@ -732,7 +803,7 @@ def render_category_books(page, book_id, order):
 
             return render_title_template('index.html', random=random, entries=books,
                                         pagination=pagination, id=book_id,
-                                        title=_("Category: %(name)s", name=category_name),
+                                        title=_("Category: %(name)s", name=genre_name),
                                         page="category", order=order[1])
         else:
             abort(404)
@@ -970,6 +1041,15 @@ def render_archived_books(page, sort_param):
     page_name = "archived"
     return render_title_template('index.html', random=random, entries=entries, pagination=pagination,
                                  title=name, page=page_name, order=sort_param[1])
+
+
+# ################################### Modernization Test Page ##########################################################
+
+@web.route("/test-modern")
+@login_required_if_no_ano
+def test_modern():
+    """Test page for Bootstrap 5 + HTMX + Alpine.js migration (Phase 1)"""
+    return render_title_template('test_modern.html', title="Modernization Test", page="test-modern")
 
 
 # ################################### View Books list ##################################################################
@@ -1388,6 +1468,37 @@ def series_list():
 @login_required_if_no_ano
 def formats_list():
     if current_user.check_visibility(constants.SIDEBAR_FORMAT):
+        # Use API backend if enabled
+        if config.config_use_api_backend:
+            # Static list of supported formats
+            known_formats = ['EPUB', 'PDF', 'MOBI', 'AZW3']
+
+            # Determine sort order
+            if current_user.get_view_property('formats', 'dir') == 'desc':
+                known_formats.reverse()
+                order_no = 0
+            else:
+                order_no = 1
+
+            # Create simple entries - just format name, no count
+            entries = []
+            for fmt in known_formats:
+                # Create object with both .format attribute and indexed access
+                class FormatEntry:
+                    def __init__(self, format_str):
+                        self.format = format_str
+                    def __getitem__(self, index):
+                        # Return empty string for count (entry[1])
+                        return '' if index == 1 else None
+
+                entry = FormatEntry(fmt)
+                entries.append(entry)
+
+            return render_title_template('list.html', entries=entries, folder='web.books_list',
+                                      charlist=list(), title=_("File formats list"), page="formatslist",
+                                      data='formats', order=order_no)
+
+        # Original Calibre database implementation
         if current_user.get_view_property('formats', 'dir') == 'desc':
             order = db.Data.format.desc()
             order_no = 0
@@ -1481,22 +1592,40 @@ def category_list():
 
             # Only load data if a letter is selected
             if letter:
-                # Fetch categories from API filtered by letter
-                result = calibre_db.backend.list_categories(page=page, limit=per_page, letter=letter)
+                # Fetch all genres from API (no letter filter support)
+                result = calibre_db.backend.list_genres()
 
                 if result.get('success'):
-                    categories_data = result.get('categories', [])
-                    total = result.get('total', 0)
+                    genres_data = result.get('genres', [])
+
+                    # Filter genres by first letter client-side
+                    filtered_genres = []
+                    for genre in genres_data:
+                        name = genre.get('name', '')
+                        if name:
+                            first_char = name[0].upper()
+                            if letter == '#':
+                                # Match non-alphabetic characters
+                                if not first_char.isalpha():
+                                    filtered_genres.append(genre)
+                            elif first_char == letter:
+                                filtered_genres.append(genre)
+
+                    # Apply pagination after filtering
+                    total = len(filtered_genres)
+                    start_idx = (page - 1) * per_page
+                    end_idx = start_idx + per_page
+                    paginated_genres = filtered_genres[start_idx:end_idx]
 
                     # Transform API data to match template expectations
                     entries = []
-                    for cat in categories_data:
+                    for genre in paginated_genres:
                         # Create mock Category object with count
                         cat_obj = type('Category', (), {
-                            'id': cat.get('id'),
-                            'name': cat.get('name', 'Unknown')
+                            'id': genre.get('id'),
+                            'name': genre.get('name', 'Unknown')
                         })()
-                        count = cat.get('book_count', 0)
+                        count = genre.get('book_count', 0)
                         entries.append([cat_obj, count])
 
                     # Create pagination object
@@ -2211,6 +2340,7 @@ def show_book(book_id):
                                      is_xhr=request.headers.get('X-Requested-With') == 'XMLHttpRequest',
                                      title=entry.title,
                                      books_shelfs=book_in_shelves,
+                                     config=config,
                                      page="book")
     else:
         log.debug("Selected book is unavailable. File does not exist or is not accessible")

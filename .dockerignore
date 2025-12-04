@@ -1,0 +1,70 @@
+# Git files
+.git
+.gitignore
+.gitattributes
+.github
+
+# Documentation
+*.md
+CONTRIBUTING.md
+LICENSE
+docs/
+
+# Development files
+.editorconfig
+.eslintrc
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Virtual environments
+venv/
+ENV/
+env/
+calibre-web-env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+test/
+*.log
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# GitLab CI
+.gitlab-ci.yml
+
+# Application data (don't include in image)
+config/
+books/
+library/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Other
+exclude.txt
+qodana.yaml
+babel.cfg
+messages.pot

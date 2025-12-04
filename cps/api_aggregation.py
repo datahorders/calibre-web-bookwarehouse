@@ -61,6 +61,7 @@ def aggregate_authors_by_letter(backend, letter, page=1, per_page=50, sort='name
 
     # Use wildcard pattern for letter
     author_pattern = f'{letter}*'
+    log.info(f"Using author pattern: {author_pattern}")
 
     # Fetch books sorted by author - this groups books by same author together!
     # Since sort=author, we can extract unique authors efficiently from one page
@@ -82,7 +83,7 @@ def aggregate_authors_by_letter(backend, letter, page=1, per_page=50, sort='name
 
     # Get total from pagination
     pagination = result.get('pagination', {})
-    total_books = pagination.get('total', 0) if pagination else result.get('total', 0)
+    total_books = pagination.get('total_items', pagination.get('total', 0)) if pagination else result.get('total', 0)
 
     # Extract unique authors from this page of books
     # Books are sorted by author, so same author's books are consecutive
@@ -187,7 +188,7 @@ def aggregate_series_by_letter(backend, letter, page=1, per_page=50):
 
         # Check if we've reached the end
         pagination = result.get('pagination', {})
-        total_available = pagination.get('total', 0) if pagination else result.get('total', 0)
+        total_available = pagination.get('total_items', pagination.get('total', 0)) if pagination else result.get('total', 0)
 
         if books_fetched >= total_available:
             break
@@ -282,7 +283,7 @@ def aggregate_publishers_by_letter(backend, letter, page=1, per_page=50):
 
         # Check if we've reached the end
         pagination = result.get('pagination', {})
-        total_available = pagination.get('total', 0) if pagination else result.get('total', 0)
+        total_available = pagination.get('total_items', pagination.get('total', 0)) if pagination else result.get('total', 0)
 
         if books_fetched >= total_available:
             break
@@ -406,7 +407,7 @@ def aggregate_languages(backend, page=1, per_page=50, sort='name', order='asc'):
 
         # Check if we've reached the end
         pagination = result.get('pagination', {})
-        total_available = pagination.get('total', 0) if pagination else result.get('total', 0)
+        total_available = pagination.get('total_items', pagination.get('total', 0)) if pagination else result.get('total', 0)
 
         if books_fetched >= total_available:
             break
@@ -450,4 +451,60 @@ def aggregate_languages(backend, page=1, per_page=50, sort='name', order='asc'):
         'languages': languages_page,
         'total': total_languages,
         'fetched_books': books_fetched
+    }
+
+
+def aggregate_formats(backend, page=1, per_page=50, sort='name', order='asc'):
+    """
+    Get file formats with book counts
+
+    The API supports these formats: epub, pdf, mobi, azw3
+    Query the API for each format to get book counts.
+
+    Args:
+        backend: EBooksAPIBackend instance
+        page: Page number for format pagination
+        per_page: Formats per page
+        sort: Sort field ('name' or 'count')
+        order: Sort order ('asc' or 'desc')
+
+    Returns:
+        Dict with: formats (list of dicts), total (int)
+    """
+    log.info(f"Getting formats: page={page}, per_page={per_page}, sort={sort}, order={order}")
+
+    # Known formats supported by the API
+    known_formats = ['EPUB', 'PDF', 'MOBI', 'AZW3']
+
+    # Get book count for each format
+    formats_list = []
+    for fmt in known_formats:
+        # Query API for books with this format
+        result = backend.list_books(page=1, limit=1, format=fmt.lower())
+
+        if result and 'total' in result:
+            count = result.get('total', 0)
+            if count > 0:  # Only include formats that have books
+                formats_list.append({
+                    'format': fmt,
+                    'book_count': count
+                })
+
+    log.info(f"Found {len(formats_list)} formats with books")
+
+    # Sort formats
+    if sort == 'count':
+        formats_list.sort(key=lambda x: x['book_count'], reverse=(order == 'desc'))
+    else:  # sort by name
+        formats_list.sort(key=lambda x: x['format'], reverse=(order == 'desc'))
+
+    # Paginate results
+    total_formats = len(formats_list)
+    start_idx = (page - 1) * per_page
+    end_idx = start_idx + per_page
+    formats_page = formats_list[start_idx:end_idx]
+
+    return {
+        'formats': formats_page,
+        'total': total_formats
     }

@@ -1,0 +1,117 @@
+stages:
+  - build
+  - test
+  - deploy
+
+variables:
+  # Use GitLab's built-in container registry
+  IMAGE_TAG: $CI_REGISTRY/$CI_PROJECT_PATH
+  # Docker build configuration
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: "/certs"
+
+# Build and push Docker image (multi-architecture)
+build:
+  stage: build
+  image: docker:24-cli
+  services:
+    - docker:24-dind
+  before_script:
+    # Login to GitLab Container Registry
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+    # Set up QEMU for multi-arch builds
+    - docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+    # Set up Docker Buildx
+    - docker buildx create --name multiarch-builder --driver docker-container --use
+    - docker buildx inspect --bootstrap
+  script:
+    # Build and push multi-arch images (amd64 and arm64)
+    - |
+      docker buildx build \
+        --platform linux/amd64,linux/arm64 \
+        --tag $IMAGE_TAG:$CI_COMMIT_SHA \
+        --tag $IMAGE_TAG:$CI_COMMIT_REF_NAME \
+        --push \
+        .
+
+    # Tag and push 'latest' for master/main branch
+    - |
+      if [[ "$CI_COMMIT_REF_NAME" == "master" ]] || [[ "$CI_COMMIT_REF_NAME" == "main" ]]; then
+        docker buildx build \
+          --platform linux/amd64,linux/arm64 \
+          --tag $IMAGE_TAG:latest \
+          --push \
+          .
+      fi
+  rules:
+    # Run on all branches and tags
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
+# Optional: Test the Docker image
+test:
+  stage: test
+  image: docker:24-cli
+  services:
+    - docker:24-dind
+  before_script:
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+  script:
+    # Pull the image that was just built
+    - docker pull $IMAGE_TAG:$CI_COMMIT_SHA
+
+    # Clean up any leftover containers from previous runs
+    - docker rm -f calibre-web-test 2>/dev/null || true
+
+    # Run container in background with config volume
+    - mkdir -p /tmp/calibre-config
+    - docker run -d --name calibre-web-test -p 8083:8083 -v /tmp/calibre-config:/config $IMAGE_TAG:$CI_COMMIT_SHA
+
+    # Wait for service to start with retry loop
+    - |
+      echo "Waiting for Calibre-Web to start..."
+      for i in $(seq 1 30); do
+        if docker exec calibre-web-test python -c "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()" 2>/dev/null; then
+          echo "Service is ready!"
+          break
+        fi
+        if [ $i -eq 30 ]; then
+          echo "Service failed to start after 60 seconds"
+          echo "Container logs:"
+          docker logs calibre-web-test
+          exit 1
+        fi
+        echo "Attempt $i/30 - waiting..."
+        sleep 2
+      done
+
+    # Run Python syntax checks
+    - echo "Running syntax checks..."
+    - docker exec calibre-web-test python -m py_compile /app/cps/storage/api_backend.py
+    - docker exec calibre-web-test python -m py_compile /app/cps/api_db.py
+    - docker exec calibre-web-test python -m py_compile /app/cps/api_aggregation.py
+    - echo "Syntax checks passed!"
+
+    # Clean up
+    - docker stop calibre-web-test
+    - docker rm calibre-web-test
+  rules:
+    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_COMMIT_TAG'
+
+# Optional: Deploy to production/staging
+# deploy:
+#   stage: deploy
+#   image: docker:24-cli
+#   before_script:
+#     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+#   script:
+#     # Example: Deploy using docker-compose on remote server
+#     # - ssh user@server "docker compose pull && docker compose up -d"
+#     - echo "Deploy step - customize based on your infrastructure"
+#   rules:
+#     - if: '$CI_COMMIT_BRANCH == "master"'
+#       when: manual
+#   environment:
+#     name: production
+#     url: https://calibre-web.example.com

@@ -10,7 +10,7 @@
 {% block body %}
 <div class="single">
     <div class="row">
-        <div class="col-sm-3 col-lg-3 col-xs-5">
+        <div class="col-sm-3 col-lg-3 col-5">
             <div class="cover">
                 <!-- Always use full-sized image for the detail page -->
                 <img id="detailcover" title="{{ entry.title }}"
@@ -24,21 +24,18 @@
                         {% if entry.data|length %}
                             <div class="btn-group" role="group">
                                 {% if entry.data|length < 2 %}
-                                    <button id="Download" type="button" class="btn btn-primary">
-                                        {{ _('Download') }} :
-                                    </button>
                                     {% for format in entry.data %}
                                         <a href="{{ url_for('web.download_link', book_id=entry.id, book_format=format.format|lower, anyname=entry.id|string+'.'+format.format|lower|replace('kepub', 'kepub.epub')) }}"
                                            id="btnGroupDrop1{{ format.format|lower }}" class="btn btn-primary"
                                            role="button">
-                                            <span class="glyphicon glyphicon-download"></span>{{ format.format }}
+                                            <i class="bi bi-download"></i> {{ _('Download') }} {{ format.format }}
                                             ({{ format.uncompressed_size|filesizeformat }})
                                         </a>
                                     {% endfor %}
                                 {% else %}
                                     <button id="btnGroupDrop1" type="button" class="btn btn-primary dropdown-toggle"
-                                            data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                        <span class="glyphicon glyphicon-download"></span> {{ _('Download') }}
+                                            data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        <i class="bi bi-download"></i> {{ _('Download') }}
                                         <span class="caret"></span>
                                     </button>
                                     <ul class="dropdown-menu" aria-labelledby="btnGroupDrop1">
@@ -51,19 +48,19 @@
                                 {% endif %}
                             </div>
                         {% endif %}
-                        {% if current_user.kindle_mail and entry.email_share_list %}
+                        {% if config.get_mail_server_configured() and current_user.kindle_mail and entry.email_share_list %}
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             {% if entry.email_share_list.__len__() == 1 %}
                                 <div class="btn-group" role="group">
                                     <button id="sendbtn" class="btn btn-primary sendbtn-form" data-href="{{url_for('web.send_to_ereader', book_id=entry.id, book_format=entry.email_share_list[0]['format'], convert=entry.email_share_list[0]['convert'])}}">
-                                        <span class="glyphicon glyphicon-send"></span> {{entry.email_share_list[0]['text']}}
+                                        <i class="bi bi-send"></i> {{entry.email_share_list[0]['text']}}
                                     </button>
                                 </div>
                             {% else %}
                                 <div class="btn-group" role="group">
                                     <button id="sendbtn2" type="button" class="btn btn-primary dropdown-toggle"
-                                            data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                        <span class="glyphicon glyphicon-send"></span>{{ _('Send to eReader') }}
+                                            data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        <i class="bi bi-send"></i>{{ _('Send to eReader') }}
                                         <span class="caret"></span>
                                     </button>
                                     <ul class="dropdown-menu" aria-labelledby="send-to-ereader">
@@ -81,8 +78,8 @@
                         <div class="btn-group" role="group">
                             {% if entry.reader_list|length > 1 %}
                                 <button id="read-in-browser" type="button" class="btn btn-primary dropdown-toggle"
-                                        data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span class="glyphicon glyphicon-book"></span> {{ _('Read in Browser') }}
+                                        data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <i class="bi bi-book"></i> {{ _('Read in Browser') }}
                                     <span class="caret"></span>
                                 </button>
                                 <ul class="dropdown-menu" aria-labelledby="read-in-browser">
@@ -95,8 +92,8 @@
                             {% else %}
                                 <a target="_blank"
                                    href="{{ url_for('web.read_book', book_id=entry.id, book_format=entry.reader_list[0]) }}"
-                                   id="readbtn" class="btn btn-primary" role="button"><span
-                                        class="glyphicon glyphicon-book"></span> {{ _('Read in Browser') }}
+                                   id="readbtn" class="btn btn-primary" role="button"><i
+                                        class="bi bi-book"></i> {{ _('Read in Browser') }}
                                     - {{ entry.reader_list[0] }}</a>
                             {% endif %}
                         </div>
@@ -104,8 +101,8 @@
                     {% if entry.audio_entries|length > 0 and current_user.role_viewer() %}
                         <div class="btn-group" role="group">
                             {% if entry.audio_entries|length > 1 %}
-                                <button id="listen-in-browser" type="button" class="btn btn-primary dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-                                    <span class="glyphicon glyphicon-music"></span> {{ _('Listen in Browser') }}
+                                <button id="listen-in-browser" type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                    <i class="bi bi-music-note-beamed"></i> {{ _('Listen in Browser') }}
                                     <span class="caret"></span>
                                 </button>
                                 <ul class="dropdown-menu" aria-labelledby="listen-in-browser">
@@ -125,7 +122,7 @@
                                     {% endfor %}
                                 </ul>
                             {% else %}
-                                <a target="_blank" href="{{ url_for('web.read_book', book_id=entry.id, book_format=entry.audio_entries[0]) }}" id="listenbtn" class="btn btn-primary" role="button"><span class="glyphicon glyphicon-music"></span> {{ _('Listen in Browser') }} - {{ entry.audio_entries[0] }}</a>
+                                <a target="_blank" href="{{ url_for('web.read_book', book_id=entry.id, book_format=entry.audio_entries[0]) }}" id="listenbtn" class="btn btn-primary" role="button"><i class="bi bi-music-note-beamed"></i> {{ _('Listen in Browser') }} - {{ entry.audio_entries[0] }}</a>
                             {% endif %}
                         </div>
                     {% endif %}
@@ -144,10 +141,10 @@
                 <div class="rating">
                     <p>
                         {% for number in range((entry.ratings[0].rating/2)|int(2)) %}
-                            <span class="glyphicon glyphicon-star good"></span>
+                            <i class="bi bi-star-fill good"></i>
                             {% if loop.last and loop.index < 5 %}
                                 {% for numer in range(5 - loop.index) %}
-                                    <span class="glyphicon glyphicon-star-empty"></span>
+                                    <i class="bi bi-star"></i>
                                 {% endfor %}
                             {% endif %}
                         {% endfor %}
@@ -162,7 +159,7 @@
             {% if entry.languages|length > 0 %}
                 <div class="languages">
                     <p>
-                        <span class="label label-default">{{_('Language')}}: {% for language in entry.languages %}{{language.language_name}}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+                        <span class="badge bg-secondary">{{_('Language')}}: {% for language in entry.languages %}{{language.language_name}}{% if not loop.last %}, {% endif %}{% endfor %}</span>
                     </p>
                 </div>
             {% endif %}
@@ -170,7 +167,7 @@
             {% if entry.identifiers|length > 0 %}
                 <div class="identifiers">
                     <p>
-                        <span class="glyphicon glyphicon-link"></span>
+                        <i class="bi bi-link-45deg"></i>
                         {% for identifier in entry.identifiers %}
                             <a href="{{ identifier|escape }}" target="_blank" class="btn btn-xs btn-success"
                                role="button">{{ identifier.format_type() }}</a>
@@ -183,7 +180,7 @@
 
                 <div class="tags">
                     <p>
-                        <span class="glyphicon glyphicon-tags"></span>
+                        <i class="bi bi-tags"></i>
 
                         {% for tag in entry.tags %}
                             {% if tag.slug %}
@@ -229,9 +226,9 @@
                                 {% else %}
                                     {% if c.datatype == 'bool' %}
                                         {% if column.value == true %}
-                                            <span class="glyphicon glyphicon-ok"></span>
+                                            <i class="bi bi-check-lg"></i>
                                         {% else %}
-                                            <span class="glyphicon glyphicon-remove"></span>
+                                            <i class="bi bi-x-lg"></i>
                                         {% endif %}
                                     {% else %}
                                         {% if c.datatype == 'float' %}
@@ -266,7 +263,7 @@
                             <input id="have_read_cb" data-checked="{{ _('Mark As Unread') }}"
                                    data-unchecked="{{ _('Mark As Read') }}" type="checkbox"
                                    {% if entry.read_status %}checked{% endif %}>
-                            <span data-toggle="tooltip" title="{{_('Mark Book as Read or Unread')}}">{{ _('Read') }}</span>
+                            <span data-bs-toggle="tooltip" title="{{_('Mark Book as Read or Unread')}}">{{ _('Read') }}</span>
                         </label>
                     </form>
                     </p>
@@ -279,7 +276,7 @@
                                 <input id="archived_cb" data-checked="{{ _('Restore from archive') }}"
                                        data-unchecked="{{ _('Add to archive') }}" type="checkbox"
                                        {% if entry.is_archived %}checked{% endif %}>
-                                <span data-toggle="tooltip" title="{{_('Mark Book as archived or not, to hide it in Calibre-Web and delete it from Kobo Reader')}}">{{ _('Archive') }}</span>
+                                <span data-bs-toggle="tooltip" title="{{_('Mark Book as archived or not, to hide it in Calibre-Web and delete it from Kobo Reader')}}">{{ _('Archive') }}</span>
                             </label>
                         </form>
                         </p>
@@ -303,9 +300,9 @@
                         <div id="shelf-actions" class="btn-toolbar" role="toolbar">
                             <div class="btn-group" role="group" aria-label="Add to shelves">
                                 <button id="add-to-shelf" type="button"
-                                        class="btn btn-primary btn-sm dropdown-toggle" data-toggle="dropdown"
+                                        class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown"
                                         aria-haspopup="true" aria-expanded="false">
-                                    <span class="glyphicon glyphicon-list"></span> {{ _('Add to shelf') }}
+                                    <i class="bi bi-list"></i> {{ _('Add to shelf') }}
                                     <span class="caret"></span>
                                 </button>
                                 <ul id="add-to-shelves" class="dropdown-menu" aria-labelledby="add-to-shelf">
@@ -334,15 +331,15 @@
                                                class="btn btn-sm btn-default" role="button"
                                                data-shelf-action="remove"
                                             >
-								              <span {% if not shelf.is_public or current_user.role_edit_shelfs() %}
-								                  class="glyphicon glyphicon-remove"
-								              {% endif %}></span> {{ shelf.name }}{% if shelf.is_public == 1 %} {{ _('(Public)') }}{% endif %}
+								              <i {% if not shelf.is_public or current_user.role_edit_shelfs() %}
+								                  class="bi bi-x-lg"
+								              {% endif %}></i> {{ shelf.name }}{% if shelf.is_public == 1 %} {{ _('(Public)') }}{% endif %}
                                             </a>
                                         {% endif %}
                                     {% endfor %}
                                 {% endif %}
                             </div>
-                            <div id="shelf-action-errors" class="pull-left" role="alert"></div>
+                            <div id="shelf-action-errors" class="float-start" role="alert"></div>
                         </div>
                     {% endif %}
 
@@ -366,7 +363,7 @@
 <script type="text/template" id="template-shelf-remove">
     <a data-href="<%= remove %>" data-add-href="<%= add %>" class="btn btn-sm btn-default"
        data-shelf-action="remove">
-        <span class="glyphicon glyphicon-remove"></span> <%= content %>
+        <i class="bi bi-x-lg"></i> <%= content %>
     </a>
 </script>
 <script src="{{ url_for('static', filename='js/details.js') }}"></script>

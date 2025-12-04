@@ -23,37 +23,37 @@
     <p class="text-muted">{{_('You have %(count)s of %(max)s pending requests', count=pending_count, max=max_requests)}}</p>
   </div>
 
-  <!-- External Search Section -->
-  <div class="panel panel-default">
+  <!-- External Search Section (Alpine.js enhanced - Phase 6) -->
+  <div class="panel panel-default" x-data="{ searching: false, hasResults: false, showMessage: false }">
     <div class="panel-heading">
       <h3 class="panel-title">{{_('Search for Books')}}</h3>
     </div>
     <div class="panel-body">
-      <!-- Search messages -->
-      <div id="searchMessage" style="display:none;"></div>
+      <!-- Search messages (Alpine.js + jQuery hybrid) -->
+      <div id="searchMessage" x-show="showMessage" x-transition style="display:none;"></div>
 
       <div class="form-group">
         <label for="searchQuery">{{_('Search Query')}}</label>
         <div class="input-group">
           <input type="text" class="form-control" id="searchQuery" placeholder="{{_('Enter book title, author, or ISBN')}}">
           <span class="input-group-btn">
-            <button class="btn btn-primary" type="button" id="btnSearch">
-              <span class="glyphicon glyphicon-search"></span> {{_('Search')}}
+            <button class="btn btn-primary" type="button" id="btnSearch" :disabled="searching">
+              <i class="bi bi-search"></i> {{_('Search')}}
             </button>
           </span>
         </div>
       </div>
 
-      <!-- Search results area -->
-      <div id="searchResults" style="display:none;">
+      <!-- Search results area (Alpine.js controlled visibility) -->
+      <div id="searchResults" x-show="hasResults" x-transition style="display:none;">
         <hr>
         <h4>{{_('Search Results')}}</h4>
         <div id="resultsList"></div>
       </div>
 
-      <!-- Loading spinner -->
-      <div id="searchLoading" style="display:none;" class="text-center">
-        <p><span class="glyphicon glyphicon-refresh glyphicon-refresh-animate"></span> {{_('Searching...')}}</p>
+      <!-- Loading spinner (Alpine.js controlled) -->
+      <div id="searchLoading" x-show="searching" x-transition class="text-center" style="display:none;">
+        <p><i class="bi bi-arrow-clockwise bi-refresh-animate"></i> {{_('Searching...')}}</p>
       </div>
     </div>
   </div>
@@ -81,10 +81,10 @@
 
         <div class="form-group">
           <button type="submit" class="btn btn-primary">
-            <span class="glyphicon glyphicon-download-alt"></span> {{_('Submit Request')}}
+            <i class="bi bi-download"></i> {{_('Submit Request')}}
           </button>
           <a href="{{ url_for('requests.my_requests') }}" class="btn btn-default">
-            <span class="glyphicon glyphicon-list"></span> {{_('View My Requests')}}
+            <i class="bi bi-list"></i> {{_('View My Requests')}}
           </a>
           <a href="{{url_for('web.index')}}" class="btn btn-default">{{_('Cancel')}}</a>
         </div>
@@ -97,21 +97,47 @@
 
 {% block header %}
 <style>
-.glyphicon-refresh-animate {
+.bi-refresh-animate {
   animation: spin 2s linear infinite;
 }
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
+
+/* Dark mode support for panels */
+.panel-default {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  transition: var(--transition-theme);
+}
+.panel-heading {
+  background-color: var(--color-surface-alt);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+  transition: var(--transition-theme);
+}
+.panel-body {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  transition: var(--transition-theme);
+}
+.panel-title {
+  color: var(--color-text-primary);
+}
+
+/* Search result items */
 .search-result-item {
-  border: 1px solid #ddd;
+  border: 1px solid var(--color-border);
   border-radius: 4px;
   padding: 10px;
   margin-bottom: 10px;
+  background-color: var(--color-surface);
+  transition: var(--transition-fast);
 }
 .search-result-item:hover {
-  background-color: #f5f5f5;
+  background-color: var(--color-surface-hover);
+  border-color: var(--color-border-hover);
 }
 .search-result-cover {
   max-width: 60px;
@@ -120,7 +146,54 @@
 }
 .required label:after {
   content: " *";
-  color: red;
+  color: var(--color-danger, #dc3545);
+}
+
+/* Highlight backgrounds for dark mode */
+.highlight-success {
+  background-color: var(--color-success-bg);
+  transition: background-color 0.3s ease;
+}
+.highlight-info {
+  background-color: var(--color-info-bg);
+  transition: background-color 0.3s ease;
+}
+
+/* Form controls dark mode support */
+.form-control,
+.form-control:focus {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+  transition: var(--transition-fast);
+}
+.form-control:focus {
+  background-color: var(--color-surface);
+  border-color: var(--color-primary);
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+}
+.form-control::placeholder {
+  color: var(--color-text-tertiary);
+  opacity: 1;
+}
+
+/* Form labels */
+label,
+.control-label {
+  color: var(--color-text-primary);
+  transition: var(--transition-theme);
+}
+
+/* Help text */
+.help-block,
+.text-muted {
+  color: var(--color-text-secondary) !important;
+}
+
+/* Input groups */
+.input-group-btn .btn {
+  border-color: var(--color-border);
 }
 </style>
 {% endblock %}
@@ -142,20 +215,21 @@ $(document).ready(function() {
     }, 5000);
   }
 
-  // Search button click handler
+  // Search button click handler (jQuery + Alpine.js hybrid - Phase 6)
   $('#btnSearch').click(function() {
     var query = $('#searchQuery').val().trim();
+    var $panel = $(this).closest('[x-data]');
+
     if (!query) {
       showMessage("Please enter a search query", "warning");
       return;
     }
 
-    // Hide any previous messages
+    // Update Alpine.js state + jQuery (hybrid approach)
+    $panel[0]._x_dataStack[0].searching = true;
+    $panel[0]._x_dataStack[0].hasResults = false;
+    $panel[0]._x_dataStack[0].showMessage = false;
     $('#searchMessage').hide();
-
-    // Show loading, hide results
-    $('#searchLoading').show();
-    $('#searchResults').hide();
     $('#resultsList').empty();
 
     // Call search endpoint
@@ -165,7 +239,8 @@ $(document).ready(function() {
       contentType: 'application/json',
       data: JSON.stringify({ query: query }),
       success: function(data) {
-        $('#searchLoading').hide();
+        $panel[0]._x_dataStack[0].searching = false;
+
         if (data.success && data.results && data.results.length > 0) {
           var message = "Found " + data.results.length + " book(s)";
           if (data.total_found && data.total_found > data.results.length) {
@@ -174,7 +249,7 @@ $(document).ready(function() {
           }
           showMessage(message, "success");
           displayResults(data.results);
-          $('#searchResults').show();
+          $panel[0]._x_dataStack[0].hasResults = true;
         } else if (data.success && data.total_found && data.total_found > 0) {
           showMessage("Found " + data.total_found + " book(s), but all are already in your library.", "info");
         } else {
@@ -182,7 +257,7 @@ $(document).ready(function() {
         }
       },
       error: function(xhr) {
-        $('#searchLoading').hide();
+        $panel[0]._x_dataStack[0].searching = false;
         var error = "Search failed";
         if (xhr.responseJSON && xhr.responseJSON.error) {
           error = xhr.responseJSON.error;
@@ -213,7 +288,7 @@ $(document).ready(function() {
     // Disable button and show loading state
     var $btn = $(this);
     var originalHtml = $btn.html();
-    $btn.prop('disabled', true).html('<span class="glyphicon glyphicon-refresh glyphicon-refresh-animate"></span> Searching...');
+    $btn.prop('disabled', true).html('<i class="bi bi-arrow-clockwise bi-refresh-animate"></i> Searching...');
 
     // Call MD5 search endpoint
     $.ajax({
@@ -225,9 +300,9 @@ $(document).ready(function() {
         $btn.prop('disabled', false).html(originalHtml);
         if (data.success && data.md5) {
           $('#md5').val(data.md5);
-          $('#md5').css('background-color', '#dff0d8'); // Green highlight
+          $('#md5').addClass('highlight-success');
           setTimeout(function() {
-            $('#md5').css('background-color', '');
+            $('#md5').removeClass('highlight-success');
           }, 2000);
           showMessage("MD5 found and filled automatically!", "success");
         } else {
@@ -254,12 +329,12 @@ $(document).ready(function() {
 
       // Cover image
       if (book.cover_url) {
-        html += '<div class="col-xs-2">';
-        html += '<img src="' + book.cover_url + '" class="search-result-cover img-thumbnail" alt="Cover">';
+        html += '<div class="col-2">';
+        html += '<img src="' + book.cover_url + '" class="search-result-cover img-thumbnail" alt="Cover" loading="lazy" decoding="async">';
         html += '</div>';
-        html += '<div class="col-xs-10">';
+        html += '<div class="col-10">';
       } else {
-        html += '<div class="col-xs-12">';
+        html += '<div class="col-12">';
       }
 
       // Book details
@@ -286,7 +361,7 @@ $(document).ready(function() {
       html += 'data-isbn="' + escapeHtml(book.isbn13 || book.isbn10 || '') + '" ';
       html += 'data-cover="' + escapeHtml(book.cover_url || '') + '" ';
       html += 'data-source="' + escapeHtml(book.source || '') + '">';
-      html += '<span class="glyphicon glyphicon-hand-right"></span> Use This Book';
+      html += '<i class="bi bi-hand-index-thumb"></i> Use This Book';
       html += '</button>';
 
       html += '</div></div></div>';
@@ -308,9 +383,9 @@ $(document).ready(function() {
       }, 500);
 
       // Highlight the form
-      $('#requestForm').parent().css('background-color', '#ffffcc');
+      $('#requestForm').parent().addClass('highlight-info');
       setTimeout(function() {
-        $('#requestForm').parent().css('background-color', '');
+        $('#requestForm').parent().removeClass('highlight-info');
       }, 2000);
 
       showMessage("Book details filled. Please add the MD5 hash and submit.", "success");

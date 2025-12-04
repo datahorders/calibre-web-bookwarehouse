@@ -347,13 +347,22 @@ def edit_user_table():
     languages = calibre_db.speaking_language()
     translations = get_available_locale()
     all_user = ub.session.query(ub.User)
-    tags = calibre_db.session.query(db.Tags) \
-        .join(db.books_tags_link) \
-        .join(db.Books) \
-        .filter(calibre_db.common_filters()) \
-        .group_by(text('books_tags_link.tag')) \
-        .order_by(db.Tags.name).all()
-    if config.config_restricted_column:
+
+    # For API backend, tags/column restrictions are not supported yet
+    if config.config_use_api_backend:
+        tags = []
+        custom_values = []
+    else:
+        tags = calibre_db.session.query(db.Tags) \
+            .join(db.books_tags_link) \
+            .join(db.Books) \
+            .filter(calibre_db.common_filters()) \
+            .group_by(text('books_tags_link.tag')) \
+            .order_by(db.Tags.name).all()
+
+    if config.config_use_api_backend:
+        pass  # custom_values already set to [] above
+    elif config.config_restricted_column:
         try:
             custom_values = calibre_db.session.query(db.cc_classes[config.config_restricted_column]).all()
         except (KeyError, AttributeError, IndexError):

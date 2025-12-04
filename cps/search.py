@@ -54,12 +54,22 @@ def simple_search():
 @search.route("/advsearch", methods=['POST'])
 @login_required_if_no_ano
 def advanced_search():
-    # For API backend, use simplified search with title/author
+    # For API backend, use all available search parameters
     if config.config_use_api_backend:
         values = {
             'title': request.form.get('title', '').strip(),
-            'authors': request.form.get('authors', '').strip()
+            'authors': request.form.get('authors', '').strip(),
+            'series': request.form.get('series', '').strip(),
+            'publisher': request.form.get('publisher', '').strip(),
+            'tag': request.form.get('tag', '').strip(),
+            'genre': request.form.get('genre', '').strip(),
+            'language': request.form.get('language', '').strip(),
+            'format': request.form.get('format', '').strip(),
+            'min_rating': request.form.get('min_rating', '').strip(),
+            'has_cover': request.form.get('has_cover', '').strip()
         }
+        # Remove empty values
+        values = {k: v for k, v in values.items() if v}
         flask_session['query'] = json.dumps(values)
         return redirect(url_for('web.books_list', data="advsearch", sort_param='stored', query=""))
 

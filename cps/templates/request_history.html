@@ -1,12 +1,13 @@
 {% extends "layout.html" %}
 {% block body %}
 <h1 class="{{page}}">{{title}}</h1>
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
 <div class="col-md-12">
   <div class="btn-toolbar" role="toolbar">
     <div class="btn-group" role="group">
       <a href="{{ url_for('requests.request_form') }}" class="btn btn-primary">
-        <span class="glyphicon glyphicon-plus"></span> {{_('Request New Book')}}
+        <i class="bi bi-plus-lg"></i> {{_('Request New Book')}}
       </a>
     </div>
   </div>
@@ -37,42 +38,52 @@
           </td>
           <td>{{ req.authors or _('Unknown') }}</td>
           <td>
-            <span class="label label-default">{{ req.preferred_format|upper }}</span>
+            <span class="badge bg-secondary">{{ req.preferred_format|upper }}</span>
           </td>
           <td>
             {% if req.status == 'pending' %}
-            <span class="label label-warning">
-              <span class="glyphicon glyphicon-time"></span> {{_('Pending')}}
+            <span class="badge bg-warning">
+              <i class="bi bi-clock"></i> {{_('Pending')}}
             </span>
             {% elif req.status == 'downloading' %}
-            <span class="label label-info">
-              <span class="glyphicon glyphicon-download-alt"></span> {{_('Downloading')}}
+            <span class="badge bg-info">
+              <i class="bi bi-download"></i> {{_('Downloading')}}
             </span>
             {% elif req.status == 'completed' %}
-            <span class="label label-success">
-              <span class="glyphicon glyphicon-ok"></span> {{_('Completed')}}
+            <span class="badge bg-success">
+              <i class="bi bi-check-lg"></i> {{_('Completed')}}
             </span>
             {% elif req.status == 'failed' %}
-            <span class="label label-danger">
-              <span class="glyphicon glyphicon-remove"></span> {{_('Failed')}}
+            <span class="badge bg-danger">
+              <i class="bi bi-x-lg"></i> {{_('Failed')}}
             </span>
             {% else %}
-            <span class="label label-default">{{ req.status }}</span>
+            <span class="badge bg-secondary">{{ req.status }}</span>
             {% endif %}
           </td>
           <td>
             {{ req.created_at.strftime('%Y-%m-%d %H:%M') if req.created_at else _('Unknown') }}
           </td>
           <td>
-            <button class="btn btn-xs btn-info" data-toggle="modal" data-target="#detailsModal{{ req.id }}">
-              <span class="glyphicon glyphicon-info-sign"></span> {{_('View')}}
+            <button class="btn btn-xs btn-info" data-bs-toggle="modal" data-bs-target="#detailsModal{{ req.id }}">
+              <i class="bi bi-info-circle"></i> {{_('View')}}
             </button>
+
+            {% if req.monitoring_id %}
+            <button class="btn btn-xs btn-primary check-status-btn" data-request-id="{{ req.id }}">
+              <i class="bi bi-arrow-clockwise"></i> {{_('Check Status')}}
+            </button>
+            {% endif %}
 
             {% if req.book_id %}
             <a href="{{ url_for('web.show_book', book_id=req.book_id) }}" class="btn btn-xs btn-success">
-              <span class="glyphicon glyphicon-book"></span> {{_('Open Book')}}
+              <i class="bi bi-book"></i> {{_('Open Book')}}
             </a>
             {% endif %}
+
+            <button class="btn btn-xs btn-danger delete-request-btn" data-request-id="{{ req.id }}" data-request-title="{{ req.title }}">
+              <i class="bi bi-trash"></i> {{_('Delete')}}
+            </button>
           </td>
         </tr>
 
@@ -81,9 +92,6 @@
           <div class="modal-dialog" role="document">
             <div class="modal-content">
               <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                  <span aria-hidden="true">&times;</span>
-                </button>
                 <h4 class="modal-title">{{ req.title }}</h4>
               </div>
               <div class="modal-body">
@@ -112,21 +120,26 @@
                   <dt>{{_('Status')}}:</dt>
                   <dd>
                     {% if req.status == 'pending' %}
-                    <span class="label label-warning">{{_('Pending')}}</span>
+                    <span class="badge bg-warning">{{_('Pending')}}</span>
                     {% elif req.status == 'downloading' %}
-                    <span class="label label-info">{{_('Downloading')}}</span>
+                    <span class="badge bg-info">{{_('Downloading')}}</span>
                     {% elif req.status == 'completed' %}
-                    <span class="label label-success">{{_('Completed')}}</span>
+                    <span class="badge bg-success">{{_('Completed')}}</span>
                     {% elif req.status == 'failed' %}
-                    <span class="label label-danger">{{_('Failed')}}</span>
+                    <span class="badge bg-danger">{{_('Failed')}}</span>
                     {% else %}
-                    <span class="label label-default">{{ req.status }}</span>
+                    <span class="badge bg-secondary">{{ req.status }}</span>
                     {% endif %}
                   </dd>
 
                   {% if req.monitoring_id %}
                   <dt>{{_('Monitoring ID')}}:</dt>
-                  <dd><code>{{ req.monitoring_id }}</code></dd>
+                  <dd>
+                    <code>{{ req.monitoring_id }}</code>
+                    <button class="btn btn-xs btn-primary check-status-btn" data-request-id="{{ req.id }}" style="margin-left: 10px;">
+                      <i class="bi bi-arrow-clockwise"></i> {{_('Refresh Status')}}
+                    </button>
+                  </dd>
                   {% endif %}
 
                   {% if req.book_id %}
@@ -149,7 +162,7 @@
 
                   {% if req.cover_url %}
                   <dt>{{_('Cover')}}:</dt>
-                  <dd><img src="{{ req.cover_url }}" class="img-thumbnail" style="max-width: 150px;" alt="Cover"></dd>
+                  <dd><img src="{{ req.cover_url }}" class="img-thumbnail" style="max-width: 150px;" alt="Cover" loading="lazy" decoding="async"></dd>
                   {% endif %}
 
                   {% if req.source_url %}
@@ -167,10 +180,10 @@
               <div class="modal-footer">
                 {% if req.book_id %}
                 <a href="{{ url_for('web.show_book', book_id=req.book_id) }}" class="btn btn-success">
-                  <span class="glyphicon glyphicon-book"></span> {{_('Open Book')}}
+                  <i class="bi bi-book"></i> {{_('Open Book')}}
                 </a>
                 {% endif %}
-                <button type="button" class="btn btn-default" data-dismiss="modal">{{_('Close')}}</button>
+                <button type="button" class="btn btn-default" data-bs-dismiss="modal">{{_('Close')}}</button>
               </div>
             </div>
           </div>
@@ -212,4 +225,107 @@
   {% endif %}
 </div>
 
+{% endblock %}
+
+{% block js %}
+<script>
+$(document).ready(function() {
+  // Handle delete button click
+  $('.delete-request-btn').on('click', function() {
+    const requestId = $(this).data('request-id');
+    const requestTitle = $(this).data('request-title');
+
+    if (confirm('{{_("Are you sure you want to delete the request for")}} "' + requestTitle + '"?')) {
+      // Send delete request
+      $.ajax({
+        url: '{{ url_for("requests.delete_request", request_id=0) }}'.replace('/0', '/' + requestId),
+        type: 'POST',
+        headers: {
+          'X-CSRFToken': $('input[name="csrf_token"]').val()
+        },
+        success: function(response) {
+          if (response.success) {
+            // Reload the page to show updated list
+            location.reload();
+          } else {
+            alert('{{_("Error")}}: ' + response.error);
+          }
+        },
+        error: function(xhr) {
+          let errorMsg = '{{_("Failed to delete request")}}';
+          if (xhr.responseJSON && xhr.responseJSON.error) {
+            errorMsg = xhr.responseJSON.error;
+          }
+          alert('{{_("Error")}}: ' + errorMsg);
+        }
+      });
+    }
+  });
+
+  // Handle check status button click
+  $('.check-status-btn').on('click', function() {
+    const requestId = $(this).data('request-id');
+    const $btn = $(this);
+    const originalHtml = $btn.html();
+
+    // Show loading state
+    $btn.prop('disabled', true).html('<i class="bi bi-arrow-clockwise bi-refresh-animate"></i> {{_("Checking...")}}');
+
+    // Check status
+    $.ajax({
+      url: '{{ url_for("requests.check_status", request_id=0) }}'.replace('/0', '/' + requestId),
+      type: 'GET',
+      success: function(response) {
+        $btn.prop('disabled', false).html(originalHtml);
+
+        if (response.success) {
+          // Show status in alert
+          const status = response.status || response.local_status;
+          const monData = response.monitoring_data || {};
+
+          let message = '{{_("Current Status")}}: ' + status.toUpperCase();
+
+          if (monData.last_search_at) {
+            message += '\n{{_("Last Search")}}: ' + monData.last_search_at;
+          }
+          if (monData.error_message) {
+            message += '\n{{_("Error")}}: ' + monData.error_message;
+          }
+
+          alert(message);
+        } else {
+          // Log debug info if available
+          if (response.debug_info) {
+            console.error('API Debug Info:', response.debug_info);
+          }
+          if (response.debug_response) {
+            console.error('API Debug Response:', response.debug_response);
+          }
+          alert('{{_("Error")}}: ' + response.error + '\n\nCheck browser console for details.');
+        }
+      },
+      error: function(xhr) {
+        $btn.prop('disabled', false).html(originalHtml);
+        let errorMsg = '{{_("Failed to check status")}}';
+        if (xhr.responseJSON && xhr.responseJSON.error) {
+          errorMsg = xhr.responseJSON.error;
+        }
+        alert('{{_("Error")}}: ' + errorMsg);
+      }
+    });
+  });
+
+  // Auto-refresh disabled per user request
+  // Users can manually click "Check Status" to refresh
+});
+</script>
+<style>
+.bi-refresh-animate {
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+</style>
 {% endblock %}
