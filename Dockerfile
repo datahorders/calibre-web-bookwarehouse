@@ -52,6 +52,9 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 # Copy application code
 COPY --chown=calibre:calibre . /app/
 
+# Make entrypoint executable
+RUN chmod +x /app/docker-entrypoint.sh
+
 # Switch to non-root user
 USER calibre
 
@@ -68,5 +71,6 @@ ENV CALIBRE_PORT=8083 \
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()" || exit 1
 
-# Run the application
-CMD ["python", "cps.py"]
+# Run the application via entrypoint
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
+CMD []
