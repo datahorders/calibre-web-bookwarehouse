@@ -60,8 +60,8 @@ def request_form():
 @user_login_required
 def search_external():
     """Search external sources for books (AJAX endpoint)"""
-    if not config.config_use_api_backend:
-        return jsonify({'success': False, 'error': 'API backend not enabled'}), 400
+    if not config.config_use_api_backend or not config.config_api_url:
+        return jsonify({'success': False, 'error': 'API backend not enabled or configured'}), 400
 
     data = request.get_json()
     query = data.get('query', '').strip()
@@ -244,8 +244,8 @@ def search_md5():
 @user_login_required
 def submit_request():
     """Submit a book request and call the monitoring API"""
-    if not config.config_use_api_backend:
-        flash(_("Book request feature requires API backend to be enabled"), category="error")
+    if not config.config_use_api_backend or not config.config_api_url:
+        flash(_("Book request feature requires API backend to be enabled and configured"), category="error")
         return redirect(url_for('requests.request_form'))
 
     # Check pending requests count
@@ -398,8 +398,8 @@ def my_requests():
 @user_login_required
 def check_status(request_id):
     """Check the current status of a book request from the monitoring API"""
-    if not config.config_use_api_backend:
-        return jsonify({'success': False, 'error': _("Book request feature requires API backend to be enabled")}), 400
+    if not config.config_use_api_backend or not config.config_api_url:
+        return jsonify({'success': False, 'error': _("Book request feature requires API backend to be enabled and configured")}), 400
 
     # Get the request
     book_request = ub.session.query(ub.BookRequest).filter_by(id=request_id).first()

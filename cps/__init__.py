@@ -157,13 +157,13 @@ def create_app():
 
     db.CalibreDB.update_config(config, config.config_calibre_dir, cli_param.settings_path)
 
-    # Initialize API backend if enabled
-    if config.config_use_api_backend:
+    # Initialize API backend if enabled and URL is configured
+    if config.config_use_api_backend and config.config_api_url:
         try:
             from . import api_db
             from .storage.api_backend import EBooksAPIBackend
 
-            # Decrypt API key
+            # Get API key
             api_key = config.config_api_key
 
             if not api_key:
@@ -190,6 +190,8 @@ def create_app():
                 log.error("Failed to connect to API backend: {} - check API key and URL in admin settings".format(config.config_api_url))
         except Exception as ex:
             log.error("Failed to initialize API backend: {}".format(ex))
+    elif config.config_use_api_backend and not config.config_api_url:
+        log.warning("API backend enabled but no API URL configured - configure it in admin settings")
 
     updater_thread.init_updater(config, web_server)
     # Perform dry run of updater and exit afterward

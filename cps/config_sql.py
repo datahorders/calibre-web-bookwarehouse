@@ -116,8 +116,8 @@ class _Settings(_Base):
     config_google_drive_watch_changes_response = Column(JSON, default={})
 
     # API Backend Configuration (BookWarehouse API)
-    config_use_api_backend = Column(Boolean, default=True)
-    config_api_url = Column(String, default='https://bookwarehouse.arkyn.tech')
+    config_use_api_backend = Column(Boolean, default=False)
+    config_api_url = Column(String, default='')
     config_api_key_e = Column(String)  # Encrypted
     config_api_key = Column(String)
     config_api_cache_hours = Column(Integer, default=168)  # 7 days
