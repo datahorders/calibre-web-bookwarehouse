@@ -1,0 +1,22 @@
+services:
+  calibre-web:
+    image: gitlab-container.zenterprise.org/zendrive-users/calibre-web:latest
+    container_name: calibre-web
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    volumes:
+      # Configuration directory - stores app.db, gdrive.db, .key, and logs
+      # IMPORTANT: Mount this volume to persist your data!
+      - ./config:/config
+    environment:
+      - CALIBRE_PORT=8083
+      - CALIBRE_CONFIG_DIR=/config
+      # Optional: Set timezone
+      - TZ=UTC
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8083').read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s

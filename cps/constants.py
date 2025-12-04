@@ -45,9 +45,11 @@ if HOME_CONFIG:
     home_dir = os.path.join(os.path.expanduser("~"), ".calibre-web")
     if not os.path.exists(home_dir):
         os.makedirs(home_dir)
-    CONFIG_DIR = os.environ.get('CALIBRE_DBPATH', home_dir)
+    # Support both CALIBRE_CONFIG_DIR (preferred) and CALIBRE_DBPATH (legacy)
+    CONFIG_DIR = os.environ.get('CALIBRE_CONFIG_DIR', os.environ.get('CALIBRE_DBPATH', home_dir))
 else:
-    CONFIG_DIR = os.environ.get('CALIBRE_DBPATH', BASE_DIR)
+    # Support both CALIBRE_CONFIG_DIR (preferred) and CALIBRE_DBPATH (legacy)
+    CONFIG_DIR = os.environ.get('CALIBRE_CONFIG_DIR', os.environ.get('CALIBRE_DBPATH', BASE_DIR))
     if getattr(sys, 'frozen', False):
         CONFIG_DIR = os.path.abspath(os.path.join(CONFIG_DIR, os.pardir))
 
