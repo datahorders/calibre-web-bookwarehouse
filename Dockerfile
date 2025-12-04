@@ -39,8 +39,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Create app user for security
 RUN useradd -m -u 1000 -s /bin/bash calibre && \
-    mkdir -p /app /config /books && \
-    chown -R calibre:calibre /app /config /books
+    mkdir -p /app /config && \
+    chown -R calibre:calibre /app /config
 
 # Set working directory
 WORKDIR /app
@@ -59,9 +59,10 @@ USER calibre
 EXPOSE 8083
 
 # Set environment variables
+# CALIBRE_CONFIG_DIR: Directory for app.db, gdrive.db, and other config files
+# Mount this directory as a volume to persist data
 ENV CALIBRE_PORT=8083 \
-    CALIBRE_CONFIG_DIR=/config \
-    CALIBRE_DBPATH=/books
+    CALIBRE_CONFIG_DIR=/config
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
