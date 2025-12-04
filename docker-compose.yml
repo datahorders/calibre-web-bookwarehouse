@@ -6,7 +6,8 @@ services:
     ports:
       - "8083:8083"
     volumes:
-      # Configuration directory - stores app.db and other settings
+      # Configuration directory - stores app.db, gdrive.db, .key, and logs
+      # IMPORTANT: Mount this volume to persist your data!
       - ./config:/config
     environment:
       - CALIBRE_PORT=8083
