@@ -228,63 +228,48 @@ def send_mail(book_id, book_format, convert, ereader_mail, calibrepath, user_id)
         # returns None if success, otherwise errormessage
         return convert_book_format(book_id, calibrepath, 'azw3', book_format.lower(), user_id, ereader_mail)
 
-    # For API backend, download the book file first
-    if config.config_use_api_backend:
-        import requests
-        import tempfile
-        import os
+    # Download the book file from API
+    import requests
+    import tempfile
+    import os
 
-        # Get download URL from API
-        download_url = calibre_db.get_download_url(book_id)
-        if not download_url:
-            return _("Could not get download URL from API")
+    # Get download URL from API
+    download_url = calibre_db.get_download_url(book_id)
+    if not download_url:
+        return _("Could not get download URL from API")
 
-        try:
-            # Download the book file to a temporary location (with API key)
-            headers = {'X-API-Key': config.config_api_key}
-            response = requests.get(download_url, headers=headers, stream=True, timeout=60)
-            response.raise_for_status()
+    try:
+        # Download the book file to a temporary location (with API key)
+        headers = {'X-API-Key': config.config_api_key}
+        response = requests.get(download_url, headers=headers, stream=True, timeout=60)
+        response.raise_for_status()
 
-            # Create temp file
-            temp_dir = tempfile.gettempdir()
-            filename = f"{book.title}.{book_format.lower()}"
-            # Sanitize filename
-            filename = get_valid_filename(filename)
-            temp_path = os.path.join(temp_dir, filename)
+        # Create temp file
+        temp_dir = tempfile.gettempdir()
+        filename = f"{book.title}.{book_format.lower()}"
+        # Sanitize filename
+        filename = get_valid_filename(filename)
+        temp_path = os.path.join(temp_dir, filename)
 
-            # Write to temp file
-            with open(temp_path, 'wb') as f:
-                for chunk in response.iter_content(chunk_size=8192):
-                    f.write(chunk)
+        # Write to temp file
+        with open(temp_path, 'wb') as f:
+            for chunk in response.iter_content(chunk_size=8192):
+                f.write(chunk)
 
-            # Send email with temp file
-            link = '<a href="{}">{}</a>'.format(url_for('web.show_book', book_id=book_id), escape(book.title))
-            email_text = N_("%(book)s send to eReader", book=link)
-            for email in ereader_mail.split(','):
-                email = strip_whitespaces(email)
-                # Use temp_dir as path and filename as the file
-                WorkerThread.add(user_id, TaskEmail(_("Send to eReader"), temp_dir, filename,
-                                 config.get_mail_settings(), email,
-                                 email_text, _('This Email has been sent via Calibre-Web.'), book.id))
-            return None
+        # Send email with temp file
+        link = '<a href="{}">{}</a>'.format(url_for('web.show_book', book_id=book_id), escape(book.title))
+        email_text = N_("%(book)s send to eReader", book=link)
+        for email in ereader_mail.split(','):
+            email = strip_whitespaces(email)
+            # Use temp_dir as path and filename as the file
+            WorkerThread.add(user_id, TaskEmail(_("Send to eReader"), temp_dir, filename,
+                             config.get_mail_settings(), email,
+                             email_text, _('This Email has been sent via Calibre-Web.'), book.id))
+        return None
 
-        except Exception as e:
-            log.error(f"Error downloading book from API: {e}")
-            return _("Error downloading book from API: %(error)s", error=str(e))
-
-    # Local database - use existing logic
-    for entry in iter(book.data):
-        if entry.format.upper() == book_format.upper():
-            converted_file_name = entry.name + '.' + book_format.lower()
-            link = '<a href="{}">{}</a>'.format(url_for('web.show_book', book_id=book_id), escape(book.title))
-            email_text = N_("%(book)s send to eReader", book=link)
-            for email in ereader_mail.split(','):
-                email = strip_whitespaces(email)
-                WorkerThread.add(user_id, TaskEmail(_("Send to eReader"), book.path, converted_file_name,
-                                 config.get_mail_settings(), email,
-                                 email_text, _('This Email has been sent via Calibre-Web.'), book.id))
-            return
-    return _("The requested file could not be read. Maybe wrong permissions?")
+    except Exception as e:
+        log.error(f"Error downloading book from API: {e}")
+        return _("Error downloading book from API: %(error)s", error=str(e))
 
 
 def get_valid_filename(value, replace_whitespace=True, chars=128, force_unidecode=False):
@@ -786,83 +771,49 @@ def get_book_cover_with_uuid(book_uuid, resolution=None):
 
 def get_book_cover_internal(book, resolution=None):
     if book and book.has_cover:
+        # Proxy the cover image from API (requires authentication)
+        try:
+            log.debug(f"API backend cover request for book {book.id}, has_cover={book.has_cover}")
+            # APIBook instances have _api_data
+            if hasattr(book, '_api_data'):
+                # Map resolution to BookWarehouse cover size
+                size_map = {
+                    1: 'thumbnail',  # 400x600
+                    2: 'medium',     # 800x1200
+                    None: 'medium'   # Default
+                }
+                size = size_map.get(resolution, 'medium')
 
-        # If using API backend, proxy the cover image (requires authentication)
-        if config.config_use_api_backend:
-            try:
-                log.debug(f"API backend cover request for book {book.id}, has_cover={book.has_cover}")
-                # APIBook instances have _api_data
-                if hasattr(book, '_api_data'):
-                    # Map resolution to BookWarehouse cover size
-                    size_map = {
-                        1: 'thumbnail',  # 400x600
-                        2: 'medium',     # 800x1200
-                        None: 'medium'   # Default
-                    }
-                    size = size_map.get(resolution, 'medium')
+                # Use the backend's get_cover_url method with book ID and size
+                cover_url = calibre_db.backend.get_cover_url(book.id, size=size)
+                log.debug(f"Book cover URL: {cover_url}")
 
-                    # Use the backend's get_cover_url method with book ID and size
-                    cover_url = calibre_db.backend.get_cover_url(book.id, size=size)
-                    log.debug(f"Book cover URL: {cover_url}")
+                if cover_url:
+                    # Fetch cover from API with authentication and proxy to browser
+                    import requests
+                    from flask import make_response
 
-                    if cover_url:
-                        # Fetch cover from API with authentication and proxy to browser
-                        import requests
-                        from flask import make_response
+                    # Send API key for authentication
+                    headers = {'X-API-Key': config.config_api_key}
+                    log.debug(f"Fetching cover from API: {cover_url}")
 
-                        # Send API key for authentication
-                        headers = {'X-API-Key': config.config_api_key}
-                        log.debug(f"Fetching cover from API: {cover_url}")
+                    response = requests.get(cover_url, headers=headers, timeout=10)
 
-                        response = requests.get(cover_url, headers=headers, timeout=10)
-
-                        if response.status_code == 200:
-                            # Return the image
-                            resp = make_response(response.content)
-                            resp.headers['Content-Type'] = response.headers.get('Content-Type', 'image/jpeg')
-                            return resp
-                        else:
-                            log.warning(f"Failed to fetch cover: HTTP {response.status_code}")
-                            return get_cover_on_failure()
-                else:
-                    log.warning(f"Book {book.id} does not have _api_data attribute")
-            except Exception as ex:
-                log.error_or_exception(ex)
-                return get_cover_on_failure()
-
-        # Send the book cover thumbnail if it exists in cache
-        if resolution:
-            thumbnail = get_book_cover_thumbnail(book, resolution)
-            if thumbnail:
-                cache = fs.FileSystem()
-                if cache.get_cache_file_exists(thumbnail.filename, CACHE_TYPE_THUMBNAILS):
-                    return send_from_directory(cache.get_cache_file_dir(thumbnail.filename, CACHE_TYPE_THUMBNAILS),
-                                               thumbnail.filename)
-
-        # Send the book cover from Google Drive if configured
-        if config.config_use_google_drive:
-            try:
-                if not gd.is_gdrive_ready():
-                    return get_cover_on_failure()
-                cover_file = gd.get_cover_via_gdrive(book.path)
-                if cover_file:
-                    return Response(cover_file, mimetype='image/jpeg')
-                else:
-                    log.error('{}/cover.jpg not found on Google Drive'.format(book.path))
-                    return get_cover_on_failure()
-            except Exception as ex:
-                log.error_or_exception(ex)
-                return get_cover_on_failure()
-
-        # Send the book cover from the Calibre directory
-        else:
-            cover_file_path = os.path.join(config.get_book_path(), book.path)
-            if os.path.isfile(os.path.join(cover_file_path, "cover.jpg")):
-                return send_from_directory(cover_file_path, "cover.jpg")
+                    if response.status_code == 200:
+                        # Return the image
+                        resp = make_response(response.content)
+                        resp.headers['Content-Type'] = response.headers.get('Content-Type', 'image/jpeg')
+                        return resp
+                    else:
+                        log.warning(f"Failed to fetch cover: HTTP {response.status_code}")
+                        return get_cover_on_failure()
             else:
-                return get_cover_on_failure()
-    else:
-        return get_cover_on_failure()
+                log.warning(f"Book {book.id} does not have _api_data attribute")
+        except Exception as ex:
+            log.error_or_exception(ex)
+            return get_cover_on_failure()
+
+    return get_cover_on_failure()
 
 
 def get_book_cover_thumbnail(book, resolution):

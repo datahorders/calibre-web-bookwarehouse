@@ -9,14 +9,9 @@ from cps import config
 print("=" * 60)
 print("API Configuration")
 print("=" * 60)
-print(f"API Backend Enabled: {config.config_use_api_backend}")
 print(f"API URL: {config.config_api_url}")
 print(f"API Key: {config.config_api_key[:10] if config.config_api_key else 'Not set'}...")
 print()
-
-if not config.config_use_api_backend:
-    print("ERROR: API backend is not enabled!")
-    sys.exit(1)
 
 if not config.config_api_url or not config.config_api_key:
     print("ERROR: API URL or Key not configured!")

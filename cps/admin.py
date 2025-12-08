@@ -348,32 +348,9 @@ def edit_user_table():
     translations = get_available_locale()
     all_user = ub.session.query(ub.User)
 
-    # For API backend, tags/column restrictions are not supported yet
-    if config.config_use_api_backend:
-        tags = []
-        custom_values = []
-    else:
-        tags = calibre_db.session.query(db.Tags) \
-            .join(db.books_tags_link) \
-            .join(db.Books) \
-            .filter(calibre_db.common_filters()) \
-            .group_by(text('books_tags_link.tag')) \
-            .order_by(db.Tags.name).all()
-
-    if config.config_use_api_backend:
-        pass  # custom_values already set to [] above
-    elif config.config_restricted_column:
-        try:
-            custom_values = calibre_db.session.query(db.cc_classes[config.config_restricted_column]).all()
-        except (KeyError, AttributeError, IndexError):
-            custom_values = []
-            log.error("Custom Column No.{} does not exist in calibre database".format(
-                config.config_restricted_column))
-            flash(_("Custom Column No.%(column)d does not exist in calibre database",
-                    column=config.config_restricted_column),
-                  category="error")
-    else:
-        custom_values = []
+    # API backend: tags/column restrictions are not supported
+    tags = []
+    custom_values = []
     if not config.config_anonbrowse:
         all_user = all_user.filter(ub.User.role.op('&')(constants.ROLE_ANONYMOUS) != constants.ROLE_ANONYMOUS)
     kobo_support = feature_support['kobo'] and config.config_kobo_sync
@@ -1210,23 +1187,20 @@ def _configuration_gdrive_helper(to_save):
 
 def _configuration_api_backend_helper(to_save):
     """Handle API backend configuration updates"""
-    # API backend is always enabled
-    config.config_use_api_backend = True
     reboot_required = False
 
-    if config.config_use_api_backend:
-        # Update API URL - restart required if changed
-        reboot_required |= _config_string(to_save, "config_api_url")
+    # Update API URL - restart required if changed
+    reboot_required |= _config_string(to_save, "config_api_url")
 
-        # Update API key (will be auto-encrypted by config save) - restart required if changed
-        if "config_api_key" in to_save and to_save["config_api_key"]:
-            reboot_required |= _config_string(to_save, "config_api_key")
+    # Update API key (will be auto-encrypted by config save) - restart required if changed
+    if "config_api_key" in to_save and to_save["config_api_key"]:
+        reboot_required |= _config_string(to_save, "config_api_key")
 
-        # Update cache hours
-        _config_int(to_save, "config_api_cache_hours")
+    # Update cache hours
+    _config_int(to_save, "config_api_cache_hours")
 
-        # Update max page
-        _config_int(to_save, "config_api_max_page")
+    # Update max page
+    _config_int(to_save, "config_api_max_page")
 
     return reboot_required
 
@@ -1773,116 +1747,18 @@ def cancel_task():
 
 
 def _db_simulate_change():
-    param = request.form.to_dict()
-
-    # If using API backend, skip Calibre DB validation
-    use_api_backend = param.get('config_use_api_backend') == "on"
-    if use_api_backend:
-        return False, True  # No DB change, but DB is "valid"
-
-    to_save = dict()
-    to_save['config_calibre_dir'] = strip_whitespaces(re.sub(r'[\\/]metadata\.db$',
-                                           '',
-                                           param['config_calibre_dir'],
-                                           flags=re.IGNORECASE))
-    db_valid, db_change = calibre_db.check_valid_db(to_save["config_calibre_dir"],
-                                                    ub.app_DB_path,
-                                                    config.config_calibre_uuid)
-    db_change = bool(db_change and config.config_calibre_dir)
-    return db_change, db_valid
+    # API backend only - no Calibre DB validation needed
+    return False, True  # No DB change, but DB is "valid"
 
 
 def _db_configuration_update_helper():
-    db_change = False
     to_save = request.form.to_dict()
-    gdrive_error = None
-
-    # Check if using API backend early - skip Calibre DB validation if enabled
-    use_api_backend = to_save.get('config_use_api_backend') == "on"
-
-    # If using API backend, set a dummy path for Calibre DB (not used)
-    if use_api_backend:
-        if not to_save.get('config_calibre_dir') or to_save['config_calibre_dir'].strip() == '':
-            to_save['config_calibre_dir'] = '/tmp/calibre-db-not-used'
-
-    to_save['config_calibre_dir'] = re.sub(r'[\\/]metadata\.db$',
-                                           '',
-                                           to_save['config_calibre_dir'],
-                                           flags=re.IGNORECASE)
-    db_valid = False
-
-    # Only validate Calibre DB if not using API backend
-    if not use_api_backend:
-        try:
-            db_change, db_valid = _db_simulate_change()
-
-            # gdrive_error drive setup
-            gdrive_error = _configuration_gdrive_helper(to_save)
-        except (OperationalError, InvalidRequestError) as e:
-            ub.session.rollback()
-            log.error_or_exception("Settings Database error: {}".format(e))
-            _db_configuration_result(_("Oops! Database Error: %(error)s.", error=e.orig), gdrive_error)
-
-        try:
-            metadata_db = os.path.join(to_save['config_calibre_dir'], "metadata.db")
-            if config.config_use_google_drive and is_gdrive_ready() and not os.path.exists(metadata_db):
-                gdriveutils.downloadFile(None, "metadata.db", metadata_db)
-                db_change = True
-        except Exception as ex:
-            return _db_configuration_result('{}'.format(ex), gdrive_error)
-
-    if not use_api_backend:
-        # Only validate Calibre DB if not using API backend
-        config.config_calibre_split = to_save.get('config_calibre_split', 0) == "on"
-        if config.config_calibre_split:
-            split_dir = to_save.get("config_calibre_split_dir")
-            if not os.path.exists(split_dir):
-                return _db_configuration_result(_("Books path not valid"), gdrive_error)
-            else:
-                _config_string(to_save, "config_calibre_split_dir")
-        if (db_change or not db_valid or not config.db_configured
-               or config.config_calibre_dir != to_save["config_calibre_dir"]):
-            if not os.path.exists(metadata_db) or not to_save['config_calibre_dir']:
-                return _db_configuration_result(_('DB Location is not Valid, Please Enter Correct Path'), gdrive_error)
-            else:
-                calibre_db.setup_db(to_save['config_calibre_dir'], ub.app_DB_path)
-            # if db changed -> delete shelfs, delete download books, delete read books, kobo sync...
-            if db_change:
-                log.info("Calibre Database changed, all Calibre-Web info related to old Database gets deleted")
-                ub.session.query(ub.Downloads).delete()
-                ub.session.query(ub.ArchivedBook).delete()
-                ub.session.query(ub.ReadBook).delete()
-                ub.session.query(ub.BookShelf).delete()
-                ub.session.query(ub.Bookmark).delete()
-                ub.session.query(ub.KoboReadingState).delete()
-                ub.session.query(ub.KoboStatistics).delete()
-                ub.session.query(ub.KoboSyncedBooks).delete()
-                helper.delete_thumbnail_cache()
-                ub.session_commit()
-                # deleted visibilities based on custom column and tags
-                config.config_restricted_column = 0
-                config.config_denied_tags = ""
-                config.config_allowed_tags = ""
-                config.config_columns_to_ignore = ""
-                config.config_denied_column_value = ""
-                config.config_allowed_column_value = ""
-                config.config_read_column = 0
-            _config_string(to_save, "config_calibre_dir")
-            calibre_db.update_config(config, config.config_calibre_dir, ub.app_DB_path)
-            config.store_calibre_uuid(calibre_db, db.Library_Id)
-            if not os.access(os.path.join(config.config_calibre_dir, "metadata.db"), os.W_OK):
-                flash(_("DB is not Writeable"), category="warning")
 
     # Handle API backend configuration
     reboot_required = _configuration_api_backend_helper(to_save)
 
-    # Set db_configured flag based on mode
-    if use_api_backend:
-        # Mark database as configured when using API backend
-        config.db_configured = True
-    else:
-        # Only update Calibre DB config if not using API backend
-        calibre_db.update_config(config, config.config_calibre_dir, ub.app_DB_path)
+    # API backend only - database is always configured
+    config.db_configured = True
 
     config.save()
 
@@ -1890,7 +1766,7 @@ def _db_configuration_update_helper():
     if reboot_required:
         web_server.stop(True)
 
-    return _db_configuration_result(None, gdrive_error)
+    return _db_configuration_result(None, None)
 
 
 def _configuration_update_helper():
@@ -1957,8 +1833,6 @@ def _configuration_update_helper():
 
         # Google Books API configuration
         reboot_required |=_config_string(to_save, "config_googlebooks_api_key")
-        
-        _config_int(to_save, "config_updatechannel")
 
         # Reverse proxy login configuration
         _config_checkbox(to_save, "config_allow_reverse_proxy_header_login")

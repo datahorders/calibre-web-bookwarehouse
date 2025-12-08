@@ -77,23 +77,16 @@ def collect_stats():
 @about.route("/stats")
 @user_login_required
 def stats():
-    # Use API backend stats if enabled
-    if config.config_use_api_backend:
-        api_stats = calibre_db.backend.get_stats()
-        if api_stats:
-            counter = api_stats.get('books', 0)
-            authors = api_stats.get('authors', 0)
-            categories = api_stats.get('categories', 0)
-            series = api_stats.get('series', 0)
-        else:
-            # Fallback if API stats unavailable
-            counter = authors = categories = series = 0
+    # Get stats from API backend
+    api_stats = calibre_db.backend.get_stats()
+    if api_stats:
+        counter = api_stats.get('books', 0)
+        authors = api_stats.get('authors', 0)
+        categories = api_stats.get('categories', 0)
+        series = api_stats.get('series', 0)
     else:
-        # Use local database queries
-        counter = calibre_db.session.query(db.Books).count()
-        authors = calibre_db.session.query(db.Authors).count()
-        categories = calibre_db.session.query(db.Tags).count()
-        series = calibre_db.session.query(db.Series).count()
+        # Fallback if API stats unavailable
+        counter = authors = categories = series = 0
 
     return render_title_template('stats.html', bookcounter=counter, authorcounter=authors, versions=collect_stats(),
                                  categorycounter=categories, seriecounter=series, title=_("Statistics"), page="stat")

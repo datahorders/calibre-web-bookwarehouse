@@ -26,8 +26,8 @@ APP_MODE             = os.environ.get('APP_MODE', 'production')
 # if installed via pip this variable is set to true (empty file with name .HOMEDIR present)
 HOME_CONFIG = os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.HOMEDIR'))
 
-# In executables updater is not available, so variable is set to False there
-UPDATER_AVAILABLE = True
+# Updater is disabled for Docker deployments - updates are done via container rebuild
+UPDATER_AVAILABLE = False
 
 # Base dir is parent of current file, necessary if called from different folder
 BASE_DIR            = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))

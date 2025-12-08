@@ -54,30 +54,20 @@ def simple_search():
 @search.route("/advsearch", methods=['POST'])
 @login_required_if_no_ano
 def advanced_search():
-    # For API backend, use all available search parameters
-    if config.config_use_api_backend:
-        values = {
-            'title': request.form.get('title', '').strip(),
-            'authors': request.form.get('authors', '').strip(),
-            'series': request.form.get('series', '').strip(),
-            'publisher': request.form.get('publisher', '').strip(),
-            'tag': request.form.get('tag', '').strip(),
-            'genre': request.form.get('genre', '').strip(),
-            'language': request.form.get('language', '').strip(),
-            'format': request.form.get('format', '').strip(),
-            'min_rating': request.form.get('min_rating', '').strip(),
-            'has_cover': request.form.get('has_cover', '').strip()
-        }
-        # Remove empty values
-        values = {k: v for k, v in values.items() if v}
-        flask_session['query'] = json.dumps(values)
-        return redirect(url_for('web.books_list', data="advsearch", sort_param='stored', query=""))
-
-    values = dict(request.form)
-    params = ['include_tag', 'exclude_tag', 'include_serie', 'exclude_serie', 'include_shelf', 'exclude_shelf',
-              'include_language', 'exclude_language', 'include_extension', 'exclude_extension']
-    for param in params:
-        values[param] = list(request.form.getlist(param))
+    values = {
+        'title': request.form.get('title', '').strip(),
+        'authors': request.form.get('authors', '').strip(),
+        'series': request.form.get('series', '').strip(),
+        'publisher': request.form.get('publisher', '').strip(),
+        'tag': request.form.get('tag', '').strip(),
+        'genre': request.form.get('genre', '').strip(),
+        'language': request.form.get('language', '').strip(),
+        'format': request.form.get('format', '').strip(),
+        'min_rating': request.form.get('min_rating', '').strip(),
+        'has_cover': request.form.get('has_cover', '').strip()
+    }
+    # Remove empty values
+    values = {k: v for k, v in values.items() if v}
     flask_session['query'] = json.dumps(values)
     return redirect(url_for('web.books_list', data="advsearch", sort_param='stored', query=""))
 
@@ -85,15 +75,9 @@ def advanced_search():
 @search.route("/advsearch", methods=['GET'])
 @login_required_if_no_ano
 def advanced_search_form():
-    # For API backend, show simplified search form with title/author only
-    if config.config_use_api_backend:
-        return render_title_template('search_form_api.html',
-                                    title=_("Advanced Search"),
-                                    page="advsearch")
-
-    # Build custom columns names
-    cc = calibre_db.get_cc_columns(config, filter_config_custom_read=True)
-    return render_prepare_search_form(cc)
+    return render_title_template('search_form_api.html',
+                                title=_("Advanced Search"),
+                                page="advsearch")
 
 
 def adv_search_custom_columns(cc, term, q):
@@ -265,197 +249,65 @@ def extend_search_term(searchterm,
 
 
 def render_adv_search_results(term, offset=None, order=None, limit=None):
-    # For API backend, use simplified search with title/author
-    if config.config_use_api_backend:
-        title = term.get('title', '').strip() if term.get('title') else None
-        author = term.get('authors', '').strip() if term.get('authors') else None
+    title = term.get('title', '').strip() if term.get('title') else None
+    author = term.get('authors', '').strip() if term.get('authors') else None
 
-        if not title and not author:
-            return render_title_template('search.html',
-                                       searchterm="",
-                                       entries=[],
-                                       result_count=0,
-                                       title=_("Search"),
-                                       page="search",
-                                       order=[None, None])
+    if not title and not author:
+        return render_title_template('search.html',
+                                   searchterm="",
+                                   entries=[],
+                                   result_count=0,
+                                   title=_("Search"),
+                                   page="search",
+                                   order=[None, None])
 
-        page = (offset // limit) + 1 if offset and limit else 1
-        page_size = limit or 20
+    page = (offset // limit) + 1 if offset and limit else 1
+    page_size = limit or 20
 
-        # Build search query from title and author
-        query_parts = []
+    # Build search query from title and author
+    query_parts = []
+    if title:
+        query_parts.append(title)
+    if author:
+        query_parts.append(author)
+    search_query = " ".join(query_parts)
+
+    # Call API with combined search query
+    result = calibre_db.backend.search_books(query=search_query, page=page, limit=page_size)
+
+    if result and result.get('success'):
+        from .api_db import APIBook
+        books = [APIBook(book_data) for book_data in result.get('books', [])]
+        total = result.get('total', 0)
+
+        # Create search term display string
+        search_terms = []
         if title:
-            query_parts.append(title)
+            search_terms.append(f"Title: {title}")
         if author:
-            query_parts.append(author)
-        search_query = " ".join(query_parts)
+            search_terms.append(f"Author: {author}")
+        searchterm = ", ".join(search_terms)
 
-        # Call API with combined search query
-        result = calibre_db.backend.search_books(query=search_query, page=page, limit=page_size)
+        from .pagination import Pagination
+        pagination = Pagination(page, page_size, total)
 
-        if result and result.get('success'):
-            from .api_db import APIBook
-            books = [APIBook(book_data) for book_data in result.get('books', [])]
-            total = result.get('total', 0)
-
-            # Create search term display string
-            search_terms = []
-            if title:
-                search_terms.append(f"Title: {title}")
-            if author:
-                search_terms.append(f"Author: {author}")
-            searchterm = ", ".join(search_terms)
-
-            from .pagination import Pagination
-            pagination = Pagination(page, page_size, total)
-
-            return render_title_template('search.html',
-                                       searchterm=searchterm,
-                                       adv_searchterm=searchterm,
-                                       entries=books,
-                                       result_count=total,
-                                       title=_("Search"),
-                                       page="search",
-                                       pagination=pagination,
-                                       order=order)
-        else:
-            return render_title_template('search.html',
-                                       searchterm="",
-                                       entries=[],
-                                       result_count=0,
-                                       title=_("Search"),
-                                       page="search",
-                                       order=[None, None])
-
-    sort = order[0] if order else [db.Books.sort]
-    pagination = None
-
-    cc = calibre_db.get_cc_columns(config, filter_config_custom_read=True)
-    calibre_db.create_functions()
-    # calibre_db.session.connection().connection.connection.create_function("lower", 1, db.lcase)
-    query = calibre_db.generate_linked_query(config.config_read_column, db.Books)
-    q = query.outerjoin(db.books_series_link, db.Books.id == db.books_series_link.c.book)\
-        .outerjoin(db.Series)\
-        .filter(calibre_db.common_filters(True))
-
-    # parse multi selects to a complete dict
-    tags = dict()
-    elements = ['tag', 'serie', 'shelf', 'language', 'extension']
-    for element in elements:
-        tags['include_' + element] = term.get('include_' + element)
-        tags['exclude_' + element] = term.get('exclude_' + element)
-
-    author_name = term.get("authors")
-    book_title = term.get("title")
-    publisher = term.get("publisher")
-    pub_start = term.get("publishstart")
-    pub_end = term.get("publishend")
-    rating_low = term.get("ratinghigh")
-    rating_high = term.get("ratinglow")
-    description = term.get("comments")
-    read_status = term.get("read_status")
-    if author_name:
-        author_name = strip_whitespaces(author_name).lower().replace(',', '|')
-    if book_title:
-        book_title = strip_whitespaces(book_title).lower()
-    if publisher:
-        publisher = strip_whitespaces(publisher).lower()
-
-    search_term = []
-    cc_present = False
-    for c in cc:
-        if c.datatype == "datetime":
-            column_start = term.get('custom_column_' + str(c.id) + '_start')
-            column_end = term.get('custom_column_' + str(c.id) + '_end')
-            if column_start:
-                search_term.extend(["{} >= {}".format(c.name,
-                                                       format_date(datetime.strptime(column_start, "%Y-%m-%d").date(),
-                                                                   format='medium')
-                                                       )])
-                cc_present = True
-            if column_end:
-                search_term.extend(["{} <= {}".format(c.name,
-                                                      format_date(datetime.strptime(column_end, "%Y-%m-%d").date(),
-                                                                   format='medium')
-                                                       )])
-                cc_present = True
-        if c.datatype in ["int", "float"]:
-            column_low = term.get('custom_column_' + str(c.id) + '_low')
-            column_high = term.get('custom_column_' + str(c.id) + '_high')
-            if column_low:
-                search_term.extend(["{} >= {}".format(c.name, column_low)])
-                cc_present = True
-            if column_high:
-                search_term.extend(["{} <= {}".format(c.name,column_high)])
-                cc_present = True
-        elif c.datatype == "bool":
-            if term.get('custom_column_' + str(c.id)) != "Any":
-                search_term.extend([("{}: {}".format(c.name, term.get('custom_column_' + str(c.id))))])
-                cc_present = True
-        elif term.get('custom_column_' + str(c.id)):
-            search_term.extend([("{}: {}".format(c.name, term.get('custom_column_' + str(c.id))))])
-            cc_present = True
-
-    if any(tags.values()) or author_name or book_title or publisher or pub_start or pub_end or rating_low \
-       or rating_high or description or cc_present or read_status != "Any":
-        search_term, pub_start, pub_end = extend_search_term(search_term,
-                                                             author_name,
-                                                             book_title,
-                                                             publisher,
-                                                             pub_start,
-                                                             pub_end,
-                                                             tags,
-                                                             rating_high,
-                                                             rating_low,
-                                                             read_status)
-        if author_name:
-            q = q.filter(db.Books.authors.any(func.lower(db.Authors.name).ilike("%" + author_name + "%")))
-        if book_title:
-            q = q.filter(func.lower(db.Books.title).ilike("%" + book_title + "%"))
-        if pub_start:
-            q = q.filter(func.datetime(db.Books.pubdate) > func.datetime(pub_start))
-        if pub_end:
-            q = q.filter(func.datetime(db.Books.pubdate) < func.datetime(pub_end))
-        if read_status != "Any":
-            q = q.filter(adv_search_read_status(read_status))
-        if publisher:
-            q = q.filter(db.Books.publishers.any(func.lower(db.Publishers.name).ilike("%" + publisher + "%")))
-        q = adv_search_tag(q, tags['include_tag'], tags['exclude_tag'])
-        q = adv_search_serie(q, tags['include_serie'], tags['exclude_serie'])
-        q = adv_search_shelf(q, tags['include_shelf'], tags['exclude_shelf'])
-        q = adv_search_extension(q, tags['include_extension'], tags['exclude_extension'])
-        q = adv_search_language(q, tags['include_language'], tags['exclude_language'])
-        q = adv_search_ratings(q, rating_high, rating_low)
-
-        if description:
-            q = q.filter(db.Books.comments.any(func.lower(db.Comments.text).ilike("%" + description + "%")))
-
-        # search custom columns
-        try:
-            q = adv_search_custom_columns(cc, term, q)
-        except AttributeError as ex:
-            log.debug_or_exception(ex)
-            flash(_("Error on search for custom columns, please restart Calibre-Web"), category="error")
-
-    q = q.order_by(*sort).all()
-    flask_session['query'] = json.dumps(term)
-    ub.store_combo_ids(q)
-    result_count = len(q)
-    if offset is not None and limit is not None:
-        offset = int(offset)
-        limit_all = offset + int(limit)
-        pagination = Pagination((offset / (int(limit)) + 1), limit, result_count)
+        return render_title_template('search.html',
+                                   searchterm=searchterm,
+                                   adv_searchterm=searchterm,
+                                   entries=books,
+                                   result_count=total,
+                                   title=_("Search"),
+                                   page="search",
+                                   pagination=pagination,
+                                   order=order)
     else:
-        offset = 0
-        limit_all = result_count
-    entries = calibre_db.order_authors(q[offset:limit_all], list_return=True, combined=True)
-    return render_title_template('search.html',
-                                 adv_searchterm=search_term,
-                                 pagination=pagination,
-                                 entries=entries,
-                                 result_count=result_count,
-                                 title=_("Advanced Search"), page="advsearch",
-                                 order=order[1])
+        return render_title_template('search.html',
+                                   searchterm="",
+                                   entries=[],
+                                   result_count=0,
+                                   title=_("Search"),
+                                   page="search",
+                                   order=[None, None])
 
 
 def render_prepare_search_form(cc):

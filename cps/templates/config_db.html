@@ -5,8 +5,6 @@
 
   <form id="api_config_form" role="form" method="POST" action="{{ url_for('admin.db_configuration') }}" autocomplete="off" class="col-md-10 col-lg-6">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="checkbox" id="config_use_api_backend" name="config_use_api_backend" value="on" checked style="display:none;">
-    <input type="hidden" id="config_calibre_dir" name="config_calibre_dir" value="/tmp/calibre-db-not-used">
 
     <div class="form-group">
       <label for="config_api_url">{{_('API Base URL')}}</label>

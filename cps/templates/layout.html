@@ -105,7 +105,7 @@
           {% if current_user.is_authenticated or g.allow_anonymous %}
           <ul class="nav navbar-nav ">
             <li><a href="{{url_for('search.advanced_search')}}" id="advanced_search"><i class="bi bi-search"></i><span class="d-sm-none d-md-inline"> {{_('Advanced Search')}}</span></a></li>
-            {% if config.config_use_api_backend and current_user.is_authenticated %}
+            {% if current_user.is_authenticated %}
             <li><a href="{{url_for('requests.request_form')}}" id="request_book"><i class="bi bi-download"></i><span class="d-sm-none d-md-inline"> {{_('Request Book')}}</span></a></li>
             {% endif %}
             {% if simple==true %} <li><a href="{{url_for('basic.index')}}" id="basic"><i class="bi bi-phone"></i><span>{{_('Simple Theme')}}</span></a><li>{% endif %}
@@ -209,9 +209,7 @@
                     <li id="nav_{{element['id']}}" {% if page == element['page'] %}class="active"{% endif %}><a href="{{url_for(element['link'], data=element['page'], sort_param='stored')}}"><span class="glyphicon {{element['glyph']}}"></span> {{_(element['text'])}}</a></li>
                 {% endif %}
               {% endfor %}
-              {% if config.config_use_api_backend %}
-                <li id="nav_genres" {% if page == 'genres' %}class="active"{% endif %}><a href="{{url_for('web.genre_list')}}"><i class="bi bi-tag"></i> {{_('Genres')}}</a></li>
-              {% endif %}
+              <li id="nav_genres" {% if page == 'genres' %}class="active"{% endif %}><a href="{{url_for('web.genre_list')}}"><i class="bi bi-tag"></i> {{_('Genres')}}</a></li>
               {% if not current_user.is_anonymous %}
                 <li class="nav-head d-none d-sm-block">{{_('Book Requests')}}</li>
                 <li id="nav_request_book" {% if page == 'request_book' %}class="active"{% endif %}><a href="{{url_for('requests.request_form')}}"><i class="bi bi-download"></i> {{_('Request Book')}}</a></li>

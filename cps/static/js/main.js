@@ -727,8 +727,6 @@ $(function() {
             dataType: "json",
             url: getPath() + "/ajax/simulatedbchange",
             data: {
-                config_calibre_dir: $("#config_calibre_dir").val(),
-                config_use_api_backend: $("#config_use_api_backend").is(":checked") ? "on" : "",
                 csrf_token: $("input[name='csrf_token']").val()
             },
             success: function success(data) {
