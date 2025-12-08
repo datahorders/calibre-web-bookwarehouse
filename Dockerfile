@@ -25,7 +25,10 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Final stage
 FROM python:3.11-slim-bookworm
 
-# Install runtime dependencies
+# Target architecture for multi-arch builds
+ARG TARGETARCH
+
+# Install runtime dependencies including Calibre for ebook conversion
 RUN apt-get update && apt-get install -y --no-install-recommends \
     imagemagick \
     libmagic1 \
@@ -35,7 +38,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unrar-free \
     libldap-2.5-0 \
     libsasl2-2 \
+    calibre \
+    wget \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+
+# Install Kepubify for Kobo epub conversion (multi-arch)
+RUN KEPUBIFY_VERSION="4.0.4" && \
+    if [ "$TARGETARCH" = "arm64" ]; then \
+        KEPUBIFY_ARCH="arm64"; \
+    else \
+        KEPUBIFY_ARCH="64bit"; \
+    fi && \
+    wget -q "https://github.com/pgaskin/kepubify/releases/download/v${KEPUBIFY_VERSION}/kepubify-linux-${KEPUBIFY_ARCH}" \
+        -O /usr/local/bin/kepubify && \
+    chmod +x /usr/local/bin/kepubify && \
+    rm -rf /tmp/*
 
 # Create app user for security
 RUN useradd -m -u 1000 -s /bin/bash calibre && \

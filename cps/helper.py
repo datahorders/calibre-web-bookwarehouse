@@ -189,6 +189,10 @@ def check_send_to_ereader(entry):
             book_formats.append({'format': 'Azw',
                                  'convert': 0,
                                  'text': _('Send %(format)s to eReader', format='Azw')})
+        if 'MOBI' in formats:
+            book_formats.append({'format': 'Mobi',
+                                 'convert': 0,
+                                 'text': _('Send %(format)s to eReader', format='Mobi')})
         if config.config_converterpath:
             book_formats.extend(check_send_to_ereader_with_converter(formats))
         return book_formats
