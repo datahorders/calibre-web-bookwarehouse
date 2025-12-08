@@ -240,8 +240,9 @@ def send_mail(book_id, book_format, convert, ereader_mail, calibrepath, user_id)
             return _("Could not get download URL from API")
 
         try:
-            # Download the book file to a temporary location
-            response = requests.get(download_url, stream=True, timeout=60)
+            # Download the book file to a temporary location (with API key)
+            headers = {'X-API-Key': config.config_api_key}
+            response = requests.get(download_url, headers=headers, stream=True, timeout=60)
             response.raise_for_status()
 
             # Create temp file
