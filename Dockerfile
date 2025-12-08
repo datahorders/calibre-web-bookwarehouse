@@ -52,7 +52,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install Calibre from official binaries (avoids QEMU segfault on ARM64)
 RUN CALIBRE_VERSION="7.20.0" && \
     if [ "$TARGETARCH" = "arm64" ]; then \
-        CALIBRE_ARCH="aarch64"; \
+        CALIBRE_ARCH="arm64"; \
     else \
         CALIBRE_ARCH="x86_64"; \
     fi && \
