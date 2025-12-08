@@ -28,7 +28,7 @@ FROM python:3.11-slim-bookworm
 # Target architecture for multi-arch builds
 ARG TARGETARCH
 
-# Install runtime dependencies including Calibre for ebook conversion
+# Install runtime dependencies (without Calibre - installed separately)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     imagemagick \
     libmagic1 \
@@ -38,10 +38,30 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unrar-free \
     libldap-2.5-0 \
     libsasl2-2 \
-    calibre \
     wget \
     ca-certificates \
+    xz-utils \
+    libopengl0 \
+    libegl1 \
+    libxcb-cursor0 \
+    libxkbcommon0 \
+    libglx0 \
+    libgl1 \
     && rm -rf /var/lib/apt/lists/*
+
+# Install Calibre from official binaries (avoids QEMU segfault on ARM64)
+RUN CALIBRE_VERSION="7.20.0" && \
+    if [ "$TARGETARCH" = "arm64" ]; then \
+        CALIBRE_ARCH="aarch64"; \
+    else \
+        CALIBRE_ARCH="x86_64"; \
+    fi && \
+    wget -q "https://download.calibre-ebook.com/${CALIBRE_VERSION}/calibre-${CALIBRE_VERSION}-${CALIBRE_ARCH}.txz" \
+        -O /tmp/calibre.txz && \
+    mkdir -p /opt/calibre && \
+    tar -xJf /tmp/calibre.txz -C /opt/calibre && \
+    ln -s /opt/calibre/ebook-convert /usr/local/bin/ebook-convert && \
+    rm /tmp/calibre.txz
 
 # Install Kepubify for Kobo epub conversion (multi-arch)
 RUN KEPUBIFY_VERSION="4.0.4" && \
