@@ -93,22 +93,8 @@
     <div id="collapsefour" class="panel-collapse collapse">
       <div class="panel-body">
     <div class="form-group">
-      <input type="checkbox" id="config_unicode_filename" name="config_unicode_filename" {% if config.config_unicode_filename %}checked{% endif %}>
-      <label for="config_unicode_filename">{{_('Convert non-English characters in title and author while saving to disk')}}</label>
-    </div>
-    <div class="form-group">
       <input type="checkbox" id="config_embed_metadata" name="config_embed_metadata" {% if config.config_embed_metadata %}checked{% endif %}>
       <label for="config_embed_metadata">{{_('Embed Metadata to Ebook File on Download/Conversion/e-mail (needs Calibre/Kepubify binaries)')}}</label>
-    </div>
-    <div class="form-group">
-        <input type="checkbox" id="config_uploading" data-control="upload_settings" name="config_uploading" {% if config.config_uploading %}checked{% endif %}>
-        <label for="config_uploading">{{_('Enable Uploads')}} {{_('(Please ensure that users also have upload permissions)')}}</label>
-    </div>
-    <div data-related="upload_settings">
-      <div class="form-group">
-        <label for="config_upload_formats">{{_('Allowed Upload Fileformats')}}</label>
-        <input type="text" class="form-control" name="config_upload_formats" id="config_upload_formats" value="{% if config.config_upload_formats != None %}{{ config.config_upload_formats }}{% endif %}" autocomplete="off">
-      </div>
     </div>
     <div class="form-group">
         <input type="checkbox" id="config_anonbrowse" name="config_anonbrowse" {% if config.config_anonbrowse %}checked{% endif %}>
@@ -156,10 +142,6 @@
       </div>
     </div>
     {% endif %}
-    <div class="form-group">
-      <label for="config_googlebooks_api_key">{{_('Google Books API Key')}}</label>
-      <input type="text" class="form-control" id="config_googlebooks_api_key" name="config_googlebooks_api_key" value="{% if config.config_googlebooks_api_key != '' %}{{ config.config_googlebooks_api_key }}{% endif %}" autocomplete="off">
-    </div>
     <div class="form-group">
       <input type="checkbox" id="config_allow_reverse_proxy_header_login" name="config_allow_reverse_proxy_header_login" data-control="reverse-proxy-login-settings" {% if config.config_allow_reverse_proxy_header_login %}checked{% endif %}>
       <label for="config_allow_reverse_proxy_header_login">{{_('Allow Reverse Proxy Authentication')}}</label>
@@ -373,10 +355,6 @@
                   <label for="config_calibre">{{_('Options for Limiter Backend')}}</label>
                   <input type="text" class="form-control" id="config_limiter_options" name="config_limiter_options" value="{% if config.config_limiter_options != None %}{{ config.config_limiter_options }}{% endif %}" autocomplete="off">
                </div>
-            </div>
-            <div class="form-group">
-                <input type="checkbox" id="config_check_extensions" name="config_check_extensions" {% if config.config_check_extensions %}checked{% endif %}>
-                <label for="config_check_extensions">{{_('Check if file extensions matches file content on upload')}}</label>
             </div>
             <div class="form-group">
               <label for="config_session">{{_('Session protection')}}</label>

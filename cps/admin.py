@@ -116,7 +116,7 @@ def before_request():
     g.google_site_verification = os.getenv('GOOGLE_SITE_VERIFICATION', '')
     g.allow_registration = config.config_public_reg
     g.allow_anonymous = config.config_anonbrowse
-    g.allow_upload = config.config_uploading
+    g.allow_upload = False  # Upload disabled in API-only mode
     g.current_theme = config.config_theme
     g.config_authors_max = config.config_authors_max
     if ('/static/' not in request.path and not config.db_configured and
@@ -1783,7 +1783,6 @@ def _configuration_update_helper():
         if config.config_certfile and not os.path.isfile(config.config_certfile):
             return _configuration_result(_('Certfile Location is not Valid, Please Enter Correct Path'))
 
-        _config_checkbox_int(to_save, "config_uploading")
         _config_checkbox_int(to_save, "config_unicode_filename")
         _config_checkbox_int(to_save, "config_embed_metadata")
         # Reboot on config_anonbrowse with enabled ldap, as decoraters are changed in this case
@@ -1794,11 +1793,6 @@ def _configuration_update_helper():
         reboot_required |= _config_checkbox_int(to_save, "config_kobo_sync")
         _config_int(to_save, "config_external_port")
         _config_checkbox_int(to_save, "config_kobo_proxy")
-
-        if "config_upload_formats" in to_save:
-            to_save["config_upload_formats"] = ','.join(
-                helper.uniq([x.strip().lower() for x in to_save["config_upload_formats"].split(',')]))
-            _config_string(to_save, "config_upload_formats")
 
         _config_string(to_save, "config_calibre")
         _config_string(to_save, "config_binariesdir")
@@ -1831,9 +1825,6 @@ def _configuration_update_helper():
             services.goodreads_support.connect(config.config_goodreads_api_key,
                                                config.config_use_goodreads)
 
-        # Google Books API configuration
-        reboot_required |=_config_string(to_save, "config_googlebooks_api_key")
-
         # Reverse proxy login configuration
         _config_checkbox(to_save, "config_allow_reverse_proxy_header_login")
         _config_string(to_save, "config_reverse_proxy_login_header_name")
@@ -1849,7 +1840,6 @@ def _configuration_update_helper():
         reboot_required |= reboot
 
         # security configuration
-        _config_checkbox(to_save, "config_check_extensions")
         _config_checkbox(to_save, "config_password_policy")
         _config_checkbox(to_save, "config_password_number")
         _config_checkbox(to_save, "config_password_lower")
@@ -1892,7 +1882,6 @@ def _configuration_result(error_flash=None, reboot=False):
     else:
         resp['result'] = [{'type': "success", 'message': _("Calibre-Web configuration updated")}]
     resp['reboot'] = reboot
-    resp['config_upload'] = config.config_upload_formats
     return make_response(jsonify(resp))
 
 

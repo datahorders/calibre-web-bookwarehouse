@@ -283,8 +283,8 @@ def submit_request():
 
         # Build payload - ISBN or search_result required per API
         if isbn:
-            # When ISBN is provided, only send ISBN - API handles the rest
-            payload = {'isbn': isbn}
+            # When ISBN is provided, send ISBN and preferred format
+            payload = {'isbn': isbn, 'preferred_format': preferred_format}
         elif md5:
             # When MD5 is provided without ISBN, use search_result
             payload = {

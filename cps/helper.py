@@ -170,6 +170,9 @@ def check_send_to_ereader_with_converter(formats):
 def check_send_to_ereader(entry):
     """
         returns all available book formats for sending to eReader
+        Note: Amazon deprecated MOBI for Send to Kindle in 2022.
+        Now only EPUB and PDF are accepted for direct send.
+        MOBI/AZW3 files need to be converted to EPUB first.
     """
     formats = list()
     book_formats = list()
@@ -177,22 +180,18 @@ def check_send_to_ereader(entry):
         for ele in iter(entry.data):
             if ele.uncompressed_size < config.mail_size:
                 formats.append(ele.format)
+        # EPUB is the preferred format for Kindle (Amazon converts it)
         if 'EPUB' in formats:
             book_formats.append({'format': 'Epub',
                                  'convert': 0,
                                  'text': _('Send %(format)s to eReader', format='Epub')})
+        # PDF is also accepted by Send to Kindle
         if 'PDF' in formats:
             book_formats.append({'format': 'Pdf',
                                  'convert': 0,
                                  'text': _('Send %(format)s to eReader', format='Pdf')})
-        if 'AZW' in formats:
-            book_formats.append({'format': 'Azw',
-                                 'convert': 0,
-                                 'text': _('Send %(format)s to eReader', format='Azw')})
-        if 'MOBI' in formats:
-            book_formats.append({'format': 'Mobi',
-                                 'convert': 0,
-                                 'text': _('Send %(format)s to eReader', format='Mobi')})
+        # MOBI and AZW are no longer accepted by Amazon's Send to Kindle (deprecated 2022)
+        # Offer conversion to EPUB if converter is available
         if config.config_converterpath:
             book_formats.extend(check_send_to_ereader_with_converter(formats))
         return book_formats

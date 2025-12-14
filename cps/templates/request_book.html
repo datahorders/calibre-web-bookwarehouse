@@ -75,9 +75,16 @@
           <p class="help-block">{{_('Enter the ISBN and we\'ll find the book automatically')}}</p>
         </div>
 
-        <p class="help-block">
-          {{_('Just enter the ISBN above and click Submit Request. We\'ll handle the rest!')}}
-        </p>
+        <div class="form-group">
+          <label for="preferred_format">{{_('Preferred Format')}}</label>
+          <select class="form-control" name="preferred_format" id="preferred_format">
+            <option value="epub" selected>EPUB {{_('(Recommended - works on most devices)')}}</option>
+            <option value="pdf">PDF</option>
+            <option value="azw3">AZW3 {{_('(Kindle)')}}</option>
+            <option value="mobi">MOBI {{_('(Legacy Kindle)')}}</option>
+          </select>
+          <p class="help-block">{{_('EPUB is recommended. If not available, the system will try other formats.')}}</p>
+        </div>
 
         <div class="form-group">
           <button type="submit" class="btn btn-primary">

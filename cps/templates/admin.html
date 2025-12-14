@@ -16,9 +16,6 @@
             <th>{{_('Downloads')}}</th>
             <th class="d-none d-sm-block ">{{_('Admin')}}</th>
             <th class="d-none d-md-block">{{_('Password')}}</th>
-          {% if config.config_uploading %}
-            <th class="d-none d-md-block">{{_('Upload')}}</th>
-          {%  endif %}
             <th class="d-none d-md-block">{{_('Download')}}</th>
             <th class="d-none d-lg-block">{{_('View Books')}}</th>
             <th class="d-none d-lg-block">{{_('Edit')}}</th>
@@ -34,9 +31,6 @@
             <td>{{user.downloads.count()}}</td>
             <td class="d-none d-sm-block">{{ display_bool_setting(user.role_admin()) }}</td>
             <td class="d-none d-md-block">{{ display_bool_setting(user.role_passwd()) }}</td>
-            {% if config.config_uploading %}
-            <td class="d-none d-md-block">{{ display_bool_setting(user.role_upload()) }}</td>
-            {%  endif %}
             <td class="d-none d-md-block">{{ display_bool_setting(user.role_download()) }}</td>
             <td class="d-none d-lg-block">{{ display_bool_setting(user.role_viewer()) }}</td>
             <td class="d-none d-lg-block">{{ display_bool_setting(user.role_edit()) }}</td>
