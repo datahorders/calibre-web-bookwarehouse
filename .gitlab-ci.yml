@@ -13,9 +13,9 @@ variables:
 # Build and push Docker image (multi-architecture)
 build:
   stage: build
-  image: docker:24-cli
+  image: docker:27-cli
   services:
-    - docker:24-dind
+    - docker:27-dind
   before_script:
     # Login to GitLab Container Registry
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
@@ -51,9 +51,9 @@ build:
 # Optional: Test the Docker image
 test:
   stage: test
-  image: docker:24-cli
+  image: docker:27-cli
   services:
-    - docker:24-dind
+    - docker:27-dind
   before_script:
     - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
   script:
