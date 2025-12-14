@@ -540,7 +540,7 @@ def autodetect_kepubify_binary():
     elif sys.platform.startswith("freebsd"):
         calibre_path = ["/usr/local/bin/kepubify"]
     else:
-        calibre_path = ["/opt/kepubify/kepubify-linux-64bit", "/opt/kepubify/kepubify-linux-32bit"]
+        calibre_path = ["/usr/local/bin/kepubify", "/opt/kepubify/kepubify-linux-64bit", "/opt/kepubify/kepubify-linux-32bit"]
     for element in calibre_path:
         if os.path.isfile(element) and os.access(element, os.X_OK):
             return element
