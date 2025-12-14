@@ -203,16 +203,17 @@ class ConfigSQL(object):
 
         change = False
 
-        if self.config_binariesdir is None:
+        # Check for None or empty string to trigger autodetection
+        if not self.config_binariesdir:
             change = True
             self.config_binariesdir = autodetect_calibre_binaries()
             self.config_converterpath = autodetect_converter_binary(self.config_binariesdir)
 
-        if self.config_kepubifypath is None:
+        if not self.config_kepubifypath:
             change = True
             self.config_kepubifypath = autodetect_kepubify_binary()
 
-        if self.config_rarfile_location is None:
+        if not self.config_rarfile_location:
             change = True
             self.config_rarfile_location = autodetect_unrar_binary()
         if change:
