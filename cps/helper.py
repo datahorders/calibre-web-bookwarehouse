@@ -82,19 +82,55 @@ except (ImportError, RuntimeError) as e:
 
 # Convert existing book entry to new format
 def convert_book_format(book_id, calibre_path, old_book_format, new_book_format, user_id, ereader_mail=None):
+    import requests
+    import tempfile
+
     book = calibre_db.get_book(book_id)
     data = calibre_db.get_book_format(book.id, old_book_format)
     if not data:
         error_message = _("%(format)s format not found for book id: %(book)d", format=old_book_format, book=book_id)
         log.error("convert_book_format: %s", error_message)
         return error_message
-    file_path = os.path.join(calibre_path, book.path, data.name)
-    if config.config_use_google_drive:
+
+    # Check if using API backend (no local files)
+    if config.config_api_url:
+        # Download file from API to temp location for conversion
+        download_url = calibre_db.get_download_url(book_id)
+        if not download_url:
+            error_message = _("Could not get download URL for %(format)s from API", format=old_book_format)
+            log.error("convert_book_format: %s", error_message)
+            return error_message
+
+        try:
+            headers = {'X-API-Key': config.config_api_key}
+            response = requests.get(download_url, headers=headers, stream=True, timeout=120)
+            response.raise_for_status()
+
+            # Create temp directory for conversion
+            temp_dir = tempfile.mkdtemp(prefix='calibre_convert_')
+            filename = get_valid_filename(book.title)
+            temp_file_path = os.path.join(temp_dir, filename)
+
+            # Write source file to temp location
+            with open(temp_file_path + "." + old_book_format.lower(), 'wb') as f:
+                for chunk in response.iter_content(chunk_size=8192):
+                    f.write(chunk)
+
+            file_path = temp_file_path
+            log.info("Downloaded %s from API to %s for conversion", old_book_format, temp_file_path)
+
+        except Exception as e:
+            error_message = _("Error downloading %(format)s from API: %(error)s", format=old_book_format, error=str(e))
+            log.error("convert_book_format: %s", error_message)
+            return error_message
+    elif config.config_use_google_drive:
+        file_path = os.path.join(calibre_path, book.path, data.name)
         if not gd.getFileFromEbooksFolder(book.path, data.name + "." + old_book_format.lower()):
             error_message = _("%(format)s not found on Google Drive: %(fn)s",
                               format=old_book_format, fn=data.name + "." + old_book_format.lower())
             return error_message
     else:
+        file_path = os.path.join(calibre_path, book.path, data.name)
         if not os.path.exists(file_path + "." + old_book_format.lower()):
             error_message = _("%(format)s not found: %(fn)s",
                               format=old_book_format, fn=data.name + "." + old_book_format.lower())
