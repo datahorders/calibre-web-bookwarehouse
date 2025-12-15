@@ -209,8 +209,9 @@ class TaskConvert(CalibreTask):
             if not os.path.exists(config.config_converterpath):
                 self._handleError(N_("Calibre ebook-convert %(tool)s not found", tool=config.config_converterpath))
                 return
-            # No cover info available in API mode
-            check, error_message = self._convert_calibre(file_path, format_old_ext, format_new_ext, False)
+            # In API mode, use simple conversion without metadata embedding
+            # (no local Calibre library available for calibredb commands)
+            check, error_message = self._convert_calibre_simple(file_path, format_old_ext, format_new_ext)
 
         if check == 0:
             if os.path.isfile(file_path + format_new_ext):
@@ -229,6 +230,54 @@ class TaskConvert(CalibreTask):
             log.error(error_message)
         self._handleError(error_message)
         return
+
+    def _convert_calibre_simple(self, file_path, format_old_ext, format_new_ext):
+        """Simple ebook conversion without metadata embedding - for API mode"""
+        try:
+            quotes = [1, 2]
+            command = [config.config_converterpath, (file_path + format_old_ext),
+                       (file_path + format_new_ext)]
+
+            # Add any custom calibre parameters
+            if config.config_calibre:
+                quotes_index = 3
+                parameters = re.findall(r"(--[\w-]+)(?:(\s(?:(\".+\")|(?:.+?)))(?:\s|$))?",
+                                        config.config_calibre, re.IGNORECASE | re.UNICODE)
+                if parameters:
+                    for param in parameters:
+                        command.append(strip_whitespaces(param[0]))
+                        quotes_index += 1
+                        if param[1] != "":
+                            parsed = strip_whitespaces(param[1]).strip("\"")
+                            command.append(parsed)
+                            quotes.append(quotes_index)
+                            quotes_index += 1
+
+            p = process_open(command, quotes, newlines=False)
+        except OSError as e:
+            return 1, N_("Ebook-converter failed: %(error)s", error=e)
+
+        while p.poll() is None:
+            nextline = p.stdout.readline()
+            if isinstance(nextline, bytes):
+                nextline = nextline.decode('utf-8', errors="ignore").strip('\r\n')
+            if nextline:
+                log.debug(nextline)
+            # parse progress string from calibre-converter
+            progress = re.search(r"(\d+)%\s.*", nextline)
+            if progress:
+                self.progress = int(progress.group(1)) / 100
+
+        # process returncode
+        check = p.returncode
+        calibre_traceback = p.stderr.readlines()
+        error_message = ""
+        for ele in calibre_traceback:
+            ele = ele.decode('utf-8', errors="ignore").strip('\n')
+            log.debug(ele)
+            if not ele.startswith('Traceback') and not ele.startswith('  File'):
+                error_message = N_("Calibre failed with error: %(error)s", error=ele)
+        return check, error_message
 
     def _convert_kepubify(self, file_path, format_old_ext, format_new_ext):
         if config.config_embed_metadata and config.config_binariesdir:
