@@ -257,12 +257,14 @@ class TaskEmail(CalibreTask):
             log.error('Attachment file not found: %s', datafile)
             return None
         try:
-            if config.config_binariesdir and config.config_embed_metadata:
+            # In API mode, skip calibredb export - no local Calibre library available
+            if config.config_binariesdir and config.config_embed_metadata and not config.config_api_url:
                 data_path, data_file = do_calibre_export(self.book_id, extension)
                 datafile = os.path.join(data_path, data_file + "." + extension)
             with open(datafile, 'rb') as file_:
                 data = file_.read()
-            if config.config_binariesdir and config.config_embed_metadata:
+            # Clean up temp file if we used calibredb export (only in non-API mode)
+            if config.config_binariesdir and config.config_embed_metadata and not config.config_api_url:
                 os.remove(datafile)
         except IOError as e:
             log.error_or_exception(e, stacklevel=2)

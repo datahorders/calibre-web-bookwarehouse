@@ -280,7 +280,8 @@ class TaskConvert(CalibreTask):
         return check, error_message
 
     def _convert_kepubify(self, file_path, format_old_ext, format_new_ext):
-        if config.config_embed_metadata and config.config_binariesdir:
+        # In API mode, skip calibredb export - no local Calibre library available
+        if config.config_embed_metadata and config.config_binariesdir and not config.config_api_url:
             tmp_dir, temp_file_name = helper.do_calibre_export(self.book_id, format_old_ext[1:])
             filename = os.path.join(tmp_dir, temp_file_name + format_old_ext)
             temp_file_path = tmp_dir

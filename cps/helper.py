@@ -902,10 +902,11 @@ def do_download_file(book, book_format, client, data, headers):
     if client == "kobo" and book_format == "kepub":
         headers["Content-Disposition"] = headers["Content-Disposition"].replace(".kepub", ".kepub.epub")
 
-    if book_format == "kepub" and config.config_kepubifypath and config.config_embed_metadata:
+    # In API mode, skip calibredb/kepubify metadata embedding - no local Calibre library available
+    if book_format == "kepub" and config.config_kepubifypath and config.config_embed_metadata and not config.config_api_url:
         filename, download_name = do_kepubify_metadata_replace(book, os.path.join(filename,
                                                                                   book_name + "." + book_format))
-    elif book_format != "kepub" and config.config_binariesdir and config.config_embed_metadata:
+    elif book_format != "kepub" and config.config_binariesdir and config.config_embed_metadata and not config.config_api_url:
         filename, download_name = do_calibre_export(book.id, book_format)
     else:
         download_name = book_name
