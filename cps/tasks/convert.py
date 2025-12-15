@@ -87,12 +87,18 @@ class TaskConvert(CalibreTask):
 
     def _convert_ebook_format(self):
         error_message = None
+        file_path = self.file_path
+        book_id = self.book_id
+        format_old_ext = '.' + self.settings['old_book_format'].lower()
+        format_new_ext = '.' + self.settings['new_book_format'].lower()
+
+        # API mode: file already downloaded to temp, just convert and email
+        if config.config_api_url:
+            return self._convert_ebook_format_api(file_path, book_id, format_old_ext, format_new_ext)
+
+        # Local database mode
         with app.app_context():
             local_db = db.CalibreDB(app)
-            file_path = self.file_path
-            book_id = self.book_id
-            format_old_ext = '.' + self.settings['old_book_format'].lower()
-            format_new_ext = '.' + self.settings['new_book_format'].lower()
 
             # check to see if destination format already exists - or if book is in database
             # if it does - mark the conversion task as complete and return a success
@@ -161,12 +167,7 @@ class TaskConvert(CalibreTask):
                             local_db.session.close()
                             self._handleError(error_message)
                             return
-                    # In API mode, file is in temp directory; use that path directly
-                    # Otherwise use the book's path in calibre library
-                    if config.config_api_url:
-                        self.results['path'] = os.path.dirname(file_path)
-                    else:
-                        self.results['path'] = cur_book.path
+                    self.results['path'] = cur_book.path
                     self.title = cur_book.title
                     self.results['title'] = self.title
                     self._handleSuccess()
@@ -174,6 +175,53 @@ class TaskConvert(CalibreTask):
                 else:
                     error_message = N_('%(format)s format not found on disk', format=format_new_ext.upper())
             local_db.session.close()
+        log.info("ebook converter failed with error while converting book")
+        if not error_message:
+            error_message = N_('Ebook converter failed with unknown error')
+        else:
+            log.error(error_message)
+        self._handleError(error_message)
+        return
+
+    def _convert_ebook_format_api(self, file_path, book_id, format_old_ext, format_new_ext):
+        """Handle conversion in API mode - no local database, file already in temp dir"""
+        error_message = None
+
+        # Check if already converted
+        if os.path.isfile(file_path + format_new_ext):
+            log.info("Book id %d already converted to %s", book_id, format_new_ext)
+            self.title = os.path.basename(file_path)
+            self.results['path'] = os.path.dirname(file_path)
+            self.results['title'] = self.title
+            self._handleSuccess()
+            return os.path.basename(file_path + format_new_ext)
+
+        log.info("Book id %d - converting %s to %s in API mode",
+                 book_id, format_old_ext, format_new_ext)
+
+        # Run conversion
+        if config.config_kepubifypath and format_old_ext == '.epub' and format_new_ext == '.kepub':
+            check, error_message = self._convert_kepubify(file_path,
+                                                          format_old_ext,
+                                                          format_new_ext)
+        else:
+            # check if calibre converter-executable is existing
+            if not os.path.exists(config.config_converterpath):
+                self._handleError(N_("Calibre ebook-convert %(tool)s not found", tool=config.config_converterpath))
+                return
+            # No cover info available in API mode
+            check, error_message = self._convert_calibre(file_path, format_old_ext, format_new_ext, False)
+
+        if check == 0:
+            if os.path.isfile(file_path + format_new_ext):
+                self.title = os.path.basename(file_path)
+                self.results['path'] = os.path.dirname(file_path)
+                self.results['title'] = self.title
+                self._handleSuccess()
+                return os.path.basename(file_path + format_new_ext)
+            else:
+                error_message = N_('%(format)s format not found on disk', format=format_new_ext.upper())
+
         log.info("ebook converter failed with error while converting book")
         if not error_message:
             error_message = N_('Ebook converter failed with unknown error')
