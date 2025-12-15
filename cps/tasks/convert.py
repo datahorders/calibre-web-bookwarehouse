@@ -201,7 +201,12 @@ class TaskConvert(CalibreTask):
                             local_db.session.close()
                             self._handleError(error_message)
                             return
-                    self.results['path'] = cur_book.path
+                    # In API mode, file is in temp directory; use that path directly
+                    # Otherwise use the book's path in calibre library
+                    if config.config_api_url:
+                        self.results['path'] = os.path.dirname(file_path)
+                    else:
+                        self.results['path'] = cur_book.path
                     self.title = cur_book.title
                     self.results['title'] = self.title
                     if not config.config_use_google_drive:

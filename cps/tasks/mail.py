@@ -247,6 +247,9 @@ class TaskEmail(CalibreTask):
         """Get file as MIMEBase message"""
         calibre_path = config.get_book_path()
         extension = os.path.splitext(filename)[1][1:]
+        # In API mode, book_path may be an absolute path (temp dir); calibre_path may be None
+        if calibre_path is None:
+            calibre_path = ''
         if config.config_use_google_drive:
             df = gdriveutils.getFileFromEbooksFolder(book_path, filename)
             if df:
