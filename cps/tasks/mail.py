@@ -33,7 +33,6 @@ from cps.services.worker import CalibreTask
 from cps.services import gmail
 from cps.embed_helper import do_calibre_export
 from cps import logger, config
-from cps import gdriveutils
 from cps.string_helper import strip_whitespaces
 
 
@@ -154,7 +153,7 @@ class TaskEmail(CalibreTask):
                 main_type, sub_type = content_type.split('/', 1)
                 message.add_attachment(data, maintype=main_type, subtype=sub_type, filename=self.attachment)
             else:
-                self._handleError("Attachment not found")
+                self._handleError("Attachment not found: {} (path: {})".format(self.attachment, self.filepath))
                 return
         return message
 
@@ -250,35 +249,25 @@ class TaskEmail(CalibreTask):
         # In API mode, book_path may be an absolute path (temp dir); calibre_path may be None
         if calibre_path is None:
             calibre_path = ''
-        if config.config_use_google_drive:
-            df = gdriveutils.getFileFromEbooksFolder(book_path, filename)
-            if df:
-                datafile = os.path.join(calibre_path, book_path, filename)
-                if not os.path.exists(os.path.join(calibre_path, book_path)):
-                    os.makedirs(os.path.join(calibre_path, book_path))
-                df.GetContentFile(datafile)
-            else:
-                return None
+        if book_path is None:
+            log.error('book_path is None - file location unknown for attachment: %s', filename)
+            return None
+        datafile = os.path.join(calibre_path, book_path, filename)
+        if not os.path.exists(datafile):
+            log.error('Attachment file not found: %s', datafile)
+            return None
+        try:
             if config.config_binariesdir and config.config_embed_metadata:
                 data_path, data_file = do_calibre_export(self.book_id, extension)
                 datafile = os.path.join(data_path, data_file + "." + extension)
             with open(datafile, 'rb') as file_:
                 data = file_.read()
-            os.remove(datafile)
-        else:
-            datafile = os.path.join(calibre_path, book_path, filename)
-            try:
-                if config.config_binariesdir and config.config_embed_metadata:
-                    data_path, data_file = do_calibre_export(self.book_id, extension)
-                    datafile = os.path.join(data_path, data_file + "." + extension)
-                with open(datafile, 'rb') as file_:
-                    data = file_.read()
-                if config.config_binariesdir and config.config_embed_metadata:
-                    os.remove(datafile)
-            except IOError as e:
-                log.error_or_exception(e, stacklevel=2)
-                log.error('The requested file could not be read. Maybe wrong permissions?')
-                return None
+            if config.config_binariesdir and config.config_embed_metadata:
+                os.remove(datafile)
+        except IOError as e:
+            log.error_or_exception(e, stacklevel=2)
+            log.error('The requested file could not be read. Maybe wrong permissions?')
+            return None
         return data
 
     @property
