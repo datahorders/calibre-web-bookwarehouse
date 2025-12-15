@@ -44,12 +44,11 @@ from sqlalchemy.exc import IntegrityError, OperationalError, InvalidRequestError
 from sqlalchemy.sql.expression import func, or_, text
 
 from . import constants, logger, helper, services, cli_param
-from . import db, calibre_db, ub, web_server, config, updater_thread, gdriveutils, \
+from . import db, calibre_db, ub, web_server, config, updater_thread, \
     kobo_sync_status, schedule
 from .helper import check_valid_domain, send_test_mail, reset_password, generate_password_hash, check_email, \
     valid_email, check_username
 from .embed_helper import get_calibre_binarypath
-from .gdriveutils import is_gdrive_ready, gdrive_support
 from .render_template import render_title_template, get_sidebar_config
 from .services.worker import WorkerThread
 from .usermanagement import user_login_required
@@ -66,7 +65,6 @@ feature_support = {
     'updater': constants.UPDATER_AVAILABLE,
     'gmail': bool(services.gmail),
     'scheduler': schedule.use_APScheduler,
-    'gdrive': gdrive_support
 }
 
 try:
@@ -1154,37 +1152,6 @@ def _config_string(to_save, x):
     return config.set_from_dictionary(to_save, x, lambda y: strip_whitespaces(y) if y else y)
 
 
-def _configuration_gdrive_helper(to_save):
-    gdrive_error = None
-    if to_save.get("config_use_google_drive"):
-        gdrive_secrets = {}
-
-        if not os.path.isfile(gdriveutils.SETTINGS_YAML):
-            config.config_use_google_drive = False
-
-        if gdrive_support:
-            gdrive_error = gdriveutils.get_error_text(gdrive_secrets)
-        if "config_use_google_drive" in to_save and not config.config_use_google_drive and not gdrive_error:
-            with open(gdriveutils.CLIENT_SECRETS, 'r') as settings:
-                gdrive_secrets = json.load(settings)['web']
-            if not gdrive_secrets:
-                return _configuration_result(_('client_secrets.json Is Not Configured For Web Application'))
-            gdriveutils.update_settings(
-                gdrive_secrets['client_id'],
-                gdrive_secrets['client_secret'],
-                gdrive_secrets['redirect_uris'][0]
-            )
-
-    # always show Google Drive settings, but in case of error deny support
-    new_gdrive_value = (not gdrive_error) and ("config_use_google_drive" in to_save)
-    if config.config_use_google_drive and not new_gdrive_value:
-        config.config_google_drive_watch_changes_response = {}
-    config.config_use_google_drive = new_gdrive_value
-    if _config_string(to_save, "config_google_drive_folder"):
-        gdriveutils.deleteDatabaseOnChange()
-    return gdrive_error
-
-
 def _configuration_api_backend_helper(to_save):
     """Handle API backend configuration updates"""
     reboot_required = False
@@ -1766,7 +1733,7 @@ def _db_configuration_update_helper():
     if reboot_required:
         web_server.stop(True)
 
-    return _db_configuration_result(None, None)
+    return _db_configuration_result()
 
 
 def _configuration_update_helper():
@@ -1885,30 +1852,16 @@ def _configuration_result(error_flash=None, reboot=False):
     return make_response(jsonify(resp))
 
 
-def _db_configuration_result(error_flash=None, gdrive_error=None):
-    gdrive_authenticate = not is_gdrive_ready()
-    gdrivefolders = []
-    if not gdrive_error and config.config_use_google_drive:
-        gdrive_error = gdriveutils.get_error_text()
-    if gdrive_error and gdrive_support:
-        log.error(gdrive_error)
-        gdrive_error = _(gdrive_error)
-        flash(gdrive_error, category="error")
-    else:
-        if not gdrive_authenticate and gdrive_support:
-            gdrivefolders = gdriveutils.listRootFolders()
+def _db_configuration_result(error_flash=None):
     if error_flash:
         log.error(error_flash)
         config.load()
         flash(error_flash, category="error")
-    elif request.method == "POST" and not gdrive_error:
+    elif request.method == "POST":
         flash(_("Database Settings updated"), category="success")
 
     return render_title_template("config_db.html",
                                  config=config,
-                                 show_authenticate_google_drive=gdrive_authenticate,
-                                 gdriveError=gdrive_error,
-                                 gdrivefolders=gdrivefolders,
                                  feature_support=feature_support,
                                  title=_("Database Configuration"), page="dbconfig")
 

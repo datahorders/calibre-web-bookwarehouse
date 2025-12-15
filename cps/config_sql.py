@@ -111,10 +111,6 @@ class _Settings(_Base):
     config_denied_column_value = Column(String, default="")
     config_allowed_column_value = Column(String, default="")
 
-    config_use_google_drive = Column(Boolean, default=False)
-    config_google_drive_folder = Column(String)
-    config_google_drive_watch_changes_response = Column(JSON, default={})
-
     # API Backend Configuration (BookWarehouse API)
     config_api_url = Column(String, default='')
     config_api_key_e = Column(String)  # Encrypted

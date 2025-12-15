@@ -56,7 +56,6 @@ from . import calibre_db, cli_param
 from .string_helper import strip_whitespaces
 from .tasks.convert import TaskConvert
 from . import logger, config, db, ub, fs
-from . import gdriveutils as gd
 from .constants import (STATIC_DIR as _STATIC_DIR, CACHE_TYPE_THUMBNAILS, THUMBNAIL_TYPE_COVER, THUMBNAIL_TYPE_SERIES,
                         SUPPORTED_CALIBRE_BINARIES)
 from .subproc_wrapper import process_wait
@@ -122,12 +121,6 @@ def convert_book_format(book_id, calibre_path, old_book_format, new_book_format,
         except Exception as e:
             error_message = _("Error downloading %(format)s from API: %(error)s", format=old_book_format, error=str(e))
             log.error("convert_book_format: %s", error_message)
-            return error_message
-    elif config.config_use_google_drive:
-        file_path = os.path.join(calibre_path, book.path, data.name)
-        if not gd.getFileFromEbooksFolder(book.path, data.name + "." + old_book_format.lower()):
-            error_message = _("%(format)s not found on Google Drive: %(fn)s",
-                              format=old_book_format, fn=data.name + "." + old_book_format.lower())
             return error_message
     else:
         file_path = os.path.join(calibre_path, book.path, data.name)
@@ -461,57 +454,41 @@ def delete_book_file(book, calibrepath, book_format=None):
                    id=book.id,
                    path=book.path)
 
-def rename_all_files_on_change(one_book, new_path, old_path, all_new_name, gdrive=False):
+def rename_all_files_on_change(one_book, new_path, old_path, all_new_name):
     for file_format in one_book.data:
-        if not gdrive:
-            try:
-                if not os.path.exists(new_path):
-                    os.makedirs(new_path)
-                shutil.move(os.path.join(old_path, file_format.name + '.' + file_format.format.lower()),
-                        os.path.join(new_path, all_new_name + '.' + file_format.format.lower()))
-            except (PermissionError, FileNotFoundError) as ex:
-                log.error("Moving book-id %s folder %s failed: %s", one_book.id, new_path, ex)                
-                return _("Moving book path of Book %(book_id)s to: '%(src)s' failed with error: %(error)s",
-                 book_id=one_book.id, src=new_path, error=str(ex))
-            
-        else:
-            g_file = gd.getFileFromEbooksFolder(old_path,
-                                                file_format.name + '.' + file_format.format.lower())
-            if g_file:
-                gd.moveGdriveFileRemote(g_file, all_new_name + '.' + file_format.format.lower())
-                gd.updateDatabaseOnEdit(g_file['id'], all_new_name + '.' + file_format.format.lower())
-            else:
-                log.error("File {} not found on gdrive"
-                          .format(old_path, file_format.name + '.' + file_format.format.lower()))
+        try:
+            if not os.path.exists(new_path):
+                os.makedirs(new_path)
+            shutil.move(os.path.join(old_path, file_format.name + '.' + file_format.format.lower()),
+                    os.path.join(new_path, all_new_name + '.' + file_format.format.lower()))
+        except (PermissionError, FileNotFoundError) as ex:
+            log.error("Moving book-id %s folder %s failed: %s", one_book.id, new_path, ex)
+            return _("Moving book path of Book %(book_id)s to: '%(src)s' failed with error: %(error)s",
+             book_id=one_book.id, src=new_path, error=str(ex))
 
         # change name in Database
         file_format.name = all_new_name
     return False
 
 
-def rename_author_path(first_author, old_author_dir, renamed_author, calibre_path="", gdrive=False):
+def rename_author_path(first_author, old_author_dir, renamed_author, calibre_path=""):
     # Create new_author_dir from parameter or from database
     # Create new title_dir from database and add id
     new_authordir = get_valid_filename(first_author, chars=96)
     new_author_rename_dir = get_valid_filename(renamed_author, chars=96)
-    if gdrive:
-        g_file = gd.getFileFromEbooksFolder(None, old_author_dir)
-        if g_file:
-            gd.moveGdriveFolderRemote(g_file, new_author_rename_dir)
-    else:
-        if os.path.isdir(os.path.join(calibre_path, old_author_dir)):
-            old_author_path = os.path.join(calibre_path, old_author_dir)
-            new_author_path = os.path.join(calibre_path, new_author_rename_dir)
+    if os.path.isdir(os.path.join(calibre_path, old_author_dir)):
+        old_author_path = os.path.join(calibre_path, old_author_dir)
+        new_author_path = os.path.join(calibre_path, new_author_rename_dir)
+        try:
+            os.rename(old_author_path, new_author_path)
+        except OSError:
             try:
-                os.rename(old_author_path, new_author_path)
-            except OSError:
-                try:
-                    shutil.move(old_author_path, new_author_path)
-                except OSError as ex:
-                    log.error("Rename author from: %s to %s: %s", old_author_path, new_author_path, ex)
-                    log.error_or_exception(ex)
-                    raise Exception(_("Rename author from: '%(src)s' to '%(dest)s' failed with error: %(error)s",
-                             src=old_author_path, dest=new_author_path, error=str(ex)))
+                shutil.move(old_author_path, new_author_path)
+            except OSError as ex:
+                log.error("Rename author from: %s to %s: %s", old_author_path, new_author_path, ex)
+                log.error_or_exception(ex)
+                raise Exception(_("Rename author from: '%(src)s' to '%(dest)s' failed with error: %(error)s",
+                         src=old_author_path, dest=new_author_path, error=str(ex)))
     return new_authordir
 
 # Moves files in file storage during author/title rename, or from temp dir to file storage
@@ -553,50 +530,6 @@ def update_dir_structure_file(book_id, calibre_path, original_filepath, new_auth
     return False
 
 
-def upload_new_file_gdrive(book_id, first_author, title, title_dir, original_filepath, filename_ext):
-    book = calibre_db.get_book(book_id)
-    file_name = get_valid_filename(title, chars=42) + ' - ' + \
-        get_valid_filename(first_author, chars=42) + filename_ext
-    gdrive_path = os.path.join(get_valid_filename(first_author, chars=96),
-                               title_dir + " (" + str(book_id) + ")")
-    book.path = gdrive_path.replace("\\", "/")
-    gd.uploadFileToEbooksFolder(os.path.join(gdrive_path, file_name).replace("\\", "/"), original_filepath)
-    return False
-
-
-def update_dir_structure_gdrive(book_id, first_author):
-    book = calibre_db.get_book(book_id)
-
-    authordir = book.path.split('/')[0]
-    titledir = book.path.split('/')[1]
-    # new_authordir = rename_all_authors(first_author, renamed_author, gdrive=True)
-    new_authordir = get_valid_filename(first_author, chars=96)
-    new_titledir = get_valid_filename(book.title, chars=96) + " (" + str(book_id) + ")"
-
-    if titledir != new_titledir:
-        g_file = gd.getFileFromEbooksFolder(authordir, titledir)
-        if g_file:
-            gd.moveGdriveFileRemote(g_file, new_titledir)
-            book.path = book.path.split('/')[0] + '/' + new_titledir
-            gd.updateDatabaseOnEdit(g_file['id'], book.path)     # only child folder affected
-        else:
-            return _('File %(file)s not found on Google Drive', file=book.path)  # file not found
-
-    if authordir != new_authordir:
-        g_file = gd.getFileFromEbooksFolder(authordir, new_titledir)
-        if g_file:
-            gd.moveGdriveFolderRemote(g_file, new_authordir, single_book=True)
-            book.path = new_authordir + '/' + book.path.split('/')[1]
-            gd.updateDatabaseOnEdit(g_file['id'], book.path)
-        else:
-            return _('File %(file)s not found on Google Drive', file=authordir)  # file not found
-    if titledir != new_titledir or authordir != new_authordir :
-        all_new_name = get_valid_filename(book.title, chars=42) + ' - ' \
-                       + get_valid_filename(new_authordir, chars=42)
-        return rename_all_files_on_change(book, book.path, book.path, all_new_name, gdrive=True)  # todo: Move filenames on gdrive
-    return False
-
-
 def move_files_on_change(calibre_path, new_author_dir, new_titledir, localbook, db_filename, original_filepath, path):
     new_path = os.path.join(calibre_path, new_author_dir, new_titledir)
     try:
@@ -634,25 +567,6 @@ def move_files_on_change(calibre_path, new_author_dir, new_titledir, localbook, 
         return _("Rename title from: '%(src)s' to '%(dest)s' failed with error: %(error)s",
                  src=path, dest=new_path, error=str(ex))
     return False
-
-
-def delete_book_gdrive(book, book_format):
-    error = None
-    if book_format:
-        name = ''
-        for entry in book.data:
-            if entry.format.upper() == book_format:
-                name = entry.name + '.' + book_format
-        g_file = gd.getFileFromEbooksFolder(book.path, name, nocase=True)
-    else:
-        g_file = gd.getFileFromEbooksFolder(os.path.dirname(book.path), book.path.split('/')[1])
-    if g_file:
-        gd.deleteDatabaseEntry(g_file['id'])
-        g_file.Trash()
-    else:
-        error = _('Book path %(path)s not found on Google Drive', path=book.path)  # file not found
-
-    return error is None, error
 
 
 def reset_password(user_id):
@@ -764,24 +678,18 @@ def update_dir_structure(book_id,
                          first_author=None,     # change author of book to this author
                          original_filepath=None,
                          db_filename=None):
-    if config.config_use_google_drive:
-        return update_dir_structure_gdrive(book_id, first_author)
-    else:
-        return update_dir_structure_file(book_id,
-                                         calibre_path,
-                                         original_filepath,
-                                         first_author,
-                                         db_filename)
+    return update_dir_structure_file(book_id,
+                                     calibre_path,
+                                     original_filepath,
+                                     first_author,
+                                     db_filename)
 
 
 def delete_book(book, calibrepath, book_format):
     if not book_format:
         clear_cover_thumbnail_cache(book.id)  # here it breaks
         calibre_db.delete_dirty_metadata(book.id)
-    if config.config_use_google_drive:
-        return delete_book_gdrive(book, book_format)
-    else:
-        return delete_book_file(book, calibrepath, book_format)
+    return delete_book_file(book, calibrepath, book_format)
 
 
 def get_cover_on_failure():
@@ -955,7 +863,7 @@ def save_cover_from_filestorage(filepath, saved_filename, img):
     return True, None
 
 
-# saves book cover to gdrive or locally
+# saves book cover locally
 def save_cover(img, book_path):
     content_type = img.headers.get('content-type')
 
@@ -980,60 +888,27 @@ def save_cover(img, book_path):
             log.error("Only jpg/jpeg files are supported as coverfile")
             return False, _("Only jpg/jpeg files are supported as coverfile")
 
-    if config.config_use_google_drive:
-        tmp_dir = get_temp_dir()
-        ret, message = save_cover_from_filestorage(tmp_dir, "uploaded_cover.jpg", img)
-        if ret is True:
-            gd.uploadFileToEbooksFolder(os.path.join(book_path, 'cover.jpg').replace("\\", "/"),
-                                        os.path.join(tmp_dir, "uploaded_cover.jpg"))
-            log.info("Cover is saved on Google Drive")
-            return True, None
-        else:
-            return False, message
-    else:
-        return save_cover_from_filestorage(os.path.join(config.get_book_path(), book_path), "cover.jpg", img)
+    return save_cover_from_filestorage(os.path.join(config.get_book_path(), book_path), "cover.jpg", img)
 
 
 def do_download_file(book, book_format, client, data, headers):
     book_name = data.name
     download_name = filename = None
-    if config.config_use_google_drive:
-        # startTime = time.time()
-        df = gd.getFileFromEbooksFolder(book.path, data.name + "." + book_format)
-        # log.debug('%s', time.time() - startTime)
-        if df:
-            if config.config_embed_metadata and (
-                 (book_format == "kepub" and config.config_kepubifypath) or
-                 (book_format != "kepub" and config.config_binariesdir)):
-                output_path = os.path.join(config.config_calibre_dir, book.path)
-                if not os.path.exists(output_path):
-                    os.makedirs(output_path)
-                output = os.path.join(config.config_calibre_dir, book.path, book_name + "." + book_format)
-                gd.downloadFile(book.path, book_name + "." + book_format, output)
-                if book_format == "kepub" and config.config_kepubifypath:
-                    filename, download_name = do_kepubify_metadata_replace(book, output)
-                elif book_format != "kepub" and config.config_binariesdir:
-                    filename, download_name = do_calibre_export(book.id, book_format)
-            else:
-                return gd.do_gdrive_download(df, headers)
-        else:
-            abort(404)
+    filename = os.path.join(config.get_book_path(), book.path)
+    if not os.path.isfile(os.path.join(filename, book_name + "." + book_format)):
+        # ToDo: improve error handling
+        log.error('File not found: %s', os.path.join(filename, book_name + "." + book_format))
+
+    if client == "kobo" and book_format == "kepub":
+        headers["Content-Disposition"] = headers["Content-Disposition"].replace(".kepub", ".kepub.epub")
+
+    if book_format == "kepub" and config.config_kepubifypath and config.config_embed_metadata:
+        filename, download_name = do_kepubify_metadata_replace(book, os.path.join(filename,
+                                                                                  book_name + "." + book_format))
+    elif book_format != "kepub" and config.config_binariesdir and config.config_embed_metadata:
+        filename, download_name = do_calibre_export(book.id, book_format)
     else:
-        filename = os.path.join(config.get_book_path(), book.path)
-        if not os.path.isfile(os.path.join(filename, book_name + "." + book_format)):
-            # ToDo: improve error handling
-            log.error('File not found: %s', os.path.join(filename, book_name + "." + book_format))
-
-        if client == "kobo" and book_format == "kepub":
-            headers["Content-Disposition"] = headers["Content-Disposition"].replace(".kepub", ".kepub.epub")
-
-        if book_format == "kepub" and config.config_kepubifypath and config.config_embed_metadata:
-            filename, download_name = do_kepubify_metadata_replace(book, os.path.join(filename,
-                                                                                      book_name + "." + book_format))
-        elif book_format != "kepub" and config.config_binariesdir and config.config_embed_metadata:
-            filename, download_name = do_calibre_export(book.id, book_format)
-        else:
-            download_name = book_name
+        download_name = book_name
 
     response = make_response(send_from_directory(filename, download_name + "." + book_format))
     # ToDo Check headers parameter
