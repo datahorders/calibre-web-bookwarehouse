@@ -287,7 +287,8 @@ def get_oidc_config(provider_name='WHMCS'):
         if db_config:
             return OIDCConfig(db_config)
         else:
-            log.warning(f"No OIDC configuration found for provider {provider_name}")
+            # Debug level since this is normal when OIDC is not configured
+            log.debug(f"No OIDC configuration found for provider {provider_name}")
             return None
 
     except Exception as e:
