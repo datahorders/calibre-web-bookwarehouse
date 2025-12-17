@@ -146,6 +146,82 @@ def convert_book_format(book_id, calibre_path, old_book_format, new_book_format,
     return None
 
 
+def convert_mobi_for_reader(book_id):
+    """
+    Convert MOBI to EPUB on-the-fly for browser reading.
+    Uses a cache directory to avoid re-converting the same book.
+
+    Returns:
+        tuple: (success, epub_path or error_message)
+    """
+    import subprocess
+    import tempfile
+
+    # Create cache directory for browser-converted books
+    cache_dir = os.path.join(get_temp_dir(), 'reader_cache')
+    if not os.path.isdir(cache_dir):
+        os.makedirs(cache_dir)
+
+    # Check if already converted
+    epub_path = os.path.join(cache_dir, f"book_{book_id}.epub")
+    if os.path.isfile(epub_path):
+        log.debug(f"Using cached EPUB for book {book_id}")
+        return True, epub_path
+
+    # Check if converter is available
+    if not config.config_converterpath or not os.path.exists(config.config_converterpath):
+        return False, "Ebook converter not configured"
+
+    # Download MOBI from API
+    if not config.config_api_url:
+        return False, "API mode not configured"
+
+    try:
+        download_url = calibre_db.get_download_url(book_id)
+        if not download_url:
+            return False, "Could not get download URL from API"
+
+        headers = {'X-API-Key': config.config_api_key}
+        response = requests.get(download_url, headers=headers, stream=True, timeout=120)
+        response.raise_for_status()
+
+        # Write MOBI to temp file
+        mobi_path = os.path.join(cache_dir, f"book_{book_id}.mobi")
+        with open(mobi_path, 'wb') as f:
+            for chunk in response.iter_content(chunk_size=8192):
+                f.write(chunk)
+
+        log.info(f"Downloaded MOBI for book {book_id}, converting to EPUB for browser reading")
+
+        # Convert MOBI to EPUB
+        command = [config.config_converterpath, mobi_path, epub_path]
+
+        process = subprocess.run(command, capture_output=True, timeout=300)
+
+        if process.returncode == 0 and os.path.isfile(epub_path):
+            # Clean up MOBI file
+            try:
+                os.remove(mobi_path)
+            except:
+                pass
+            log.info(f"Successfully converted book {book_id} to EPUB for browser reading")
+            return True, epub_path
+        else:
+            error = process.stderr.decode('utf-8', errors='ignore') if process.stderr else "Unknown error"
+            log.error(f"Conversion failed for book {book_id}: {error}")
+            return False, f"Conversion failed: {error}"
+
+    except requests.RequestException as e:
+        log.error(f"Failed to download book {book_id} for conversion: {e}")
+        return False, f"Download failed: {str(e)}"
+    except subprocess.TimeoutExpired:
+        log.error(f"Conversion timeout for book {book_id}")
+        return False, "Conversion timed out"
+    except Exception as e:
+        log.error(f"Error converting book {book_id}: {e}")
+        return False, str(e)
+
+
 # Texts are not lazy translated as they are supposed to get send out as is
 def send_test_mail(ereader_mail, user_name):
     for email in ereader_mail.split(','):

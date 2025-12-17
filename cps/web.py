@@ -1547,11 +1547,20 @@ def serve_book(book_id, book_format, anyname):
             peek_bytes = response_peek.raw.read(32)
             response_peek.close()
 
-            # Check for MOBI files being served as EPUB
+            # Check for MOBI files - convert on-the-fly for browser reading
             if peek_bytes.startswith(b'BOOKMOBI') or (len(peek_bytes) > 60 and b'MOBI' in peek_bytes[:100]):
                 if book_format.lower() in ['epub', 'kepub']:
-                    log.error(f"Format mismatch: API metadata says 'epub' but file is MOBI for book {book_id}")
-                    return "This book is in MOBI format which cannot be read in the browser. MOBI format is not supported by the web reader.", 400
+                    log.info(f"MOBI file detected for book {book_id}, attempting on-the-fly conversion")
+                    from . import helper
+                    success, result = helper.convert_mobi_for_reader(book_id)
+                    if success:
+                        # Serve the converted EPUB
+                        epub_dir = os.path.dirname(result)
+                        epub_file = os.path.basename(result)
+                        return send_from_directory(epub_dir, epub_file, mimetype='application/epub+zip')
+                    else:
+                        log.error(f"On-the-fly conversion failed for book {book_id}: {result}")
+                        return f"This book is in MOBI format. Automatic conversion failed: {result}", 400
 
             resp = make_response(generate())
             resp.headers['Content-Type'] = mimetypes.types_map.get('.' + book_format, "application/octet-stream")
