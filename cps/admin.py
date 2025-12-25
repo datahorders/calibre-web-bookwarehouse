@@ -2087,6 +2087,14 @@ def oidc_config():
                 oidc_conf.client_secret = new_secret
             
             oidc_conf.redirect_uri = request.form.get('redirect_uri', '').strip()
+
+            # Read discovered endpoints from form (populated by JavaScript after discovery)
+            oidc_conf.authorization_endpoint = request.form.get('authorization_endpoint', '').strip() or None
+            oidc_conf.token_endpoint = request.form.get('token_endpoint', '').strip() or None
+            oidc_conf.userinfo_endpoint = request.form.get('userinfo_endpoint', '').strip() or None
+            oidc_conf.jwks_uri = request.form.get('jwks_uri', '').strip() or None
+            oidc_conf.end_session_endpoint = request.form.get('end_session_endpoint', '').strip() or None
+
             oidc_conf.scopes = request.form.get('scopes', 'openid profile email roles').split()
             oidc_conf.auto_provision_users = request.form.get('auto_provision') == 'on'
             oidc_conf.update_user_on_login = request.form.get('update_on_login') == 'on'

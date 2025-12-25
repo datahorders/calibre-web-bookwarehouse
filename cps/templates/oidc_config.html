@@ -86,6 +86,13 @@
               <input type="url" class="form-control" id="jwks_uri" name="jwks_uri"
                      value="{{ config.jwks_uri if config.jwks_uri else '' }}" readonly>
             </div>
+
+            <div class="form-group">
+              <label for="end_session_endpoint">{{_('End Session Endpoint')}}</label>
+              <input type="url" class="form-control" id="end_session_endpoint" name="end_session_endpoint"
+                     value="{{ config.end_session_endpoint if config.end_session_endpoint else '' }}" readonly>
+              <p class="help-block">{{_('Used for logout/single sign-out')}}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -274,6 +281,7 @@ $(document).ready(function() {
                     $('#token_endpoint').val(data.token_endpoint);
                     $('#userinfo_endpoint').val(data.userinfo_endpoint);
                     $('#jwks_uri').val(data.jwks_uri);
+                    $('#end_session_endpoint').val(data.end_session_endpoint);
                     $('#oidc_success').show().delay(3000).fadeOut();
                 } else {
                     alert('{{_("Discovery failed")}}: ' + data.error);
