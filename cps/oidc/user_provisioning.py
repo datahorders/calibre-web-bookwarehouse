@@ -119,7 +119,13 @@ def provision_user_from_oidc(userinfo, oidc_config):
             final_role, active_products, source = calculate_final_permissions(userinfo, oidc_config)
 
             if existing_user:
-                log.info(f"Linking existing user {existing_user.name} to OIDC account")
+                # Security check: only link if email is verified by the OIDC provider
+                email_verified = userinfo.get('email_verified', False)
+                if not email_verified:
+                    log.warning(f"Refusing to link unverified email {email} to existing user {existing_user.name}")
+                    return None, False, "Cannot link account: email not verified by OIDC provider"
+
+                log.info(f"Linking existing user {existing_user.name} to OIDC account (email verified)")
                 user = existing_user
 
                 # Update user to OIDC account

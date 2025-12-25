@@ -47,8 +47,8 @@ def validate_webhook_signature(payload, signature, secret):
         bool: True if valid, False otherwise
     """
     if not secret:
-        log.warning("Webhook secret not configured, skipping signature validation")
-        return True  # Allow if no secret configured (not recommended for production)
+        log.error("Webhook secret not configured - rejecting webhook for security")
+        return False  # Reject webhooks if no secret configured (security requirement)
 
     try:
         if isinstance(payload, str):

@@ -108,14 +108,25 @@ class OIDCConfig:
 
     @staticmethod
     def _get_encryption_key():
-        """Get or generate encryption key for secrets"""
-        # Use config secret key as basis for Fernet key
+        """Get encryption key for secrets using PBKDF2 key derivation"""
         from base64 import urlsafe_b64encode
-        import hashlib
+        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+        from cryptography.hazmat.primitives import hashes
 
-        secret = config.config_calibre_uuid or 'default-secret-key'
-        # Create a valid Fernet key (32 bytes, base64 encoded)
-        key = urlsafe_b64encode(hashlib.sha256(secret.encode()).digest())
+        secret = config.config_calibre_uuid
+        if not secret:
+            raise ValueError("config_calibre_uuid must be configured for OIDC encryption security")
+
+        # Use PBKDF2 with static salt for deterministic key derivation
+        # Salt is static because we need to derive the same key on each call
+        salt = b'calibre_web_oidc_secrets_v1'
+        kdf = PBKDF2HMAC(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=salt,
+            iterations=100000,
+        )
+        key = urlsafe_b64encode(kdf.derive(secret.encode()))
         return key
 
     def _encrypt_secret(self, secret):
@@ -150,7 +161,7 @@ class OIDCConfig:
             discovery_url = f"{self.issuer_url.rstrip('/')}/.well-known/openid-configuration"
             log.info(f"Discovering OIDC configuration from {discovery_url}")
 
-            response = requests.get(discovery_url, timeout=10)
+            response = requests.get(discovery_url, timeout=10, verify=True)
             response.raise_for_status()
 
             config_data = response.json()
@@ -262,6 +273,16 @@ class OIDCConfig:
                 errors.append("Issuer URL must use HTTPS")
             if self.redirect_uri and not self.redirect_uri.startswith('https://'):
                 errors.append("Redirect URI must use HTTPS")
+            # Validate all discovered endpoints use HTTPS
+            for name, endpoint in [
+                ('Authorization endpoint', self.authorization_endpoint),
+                ('Token endpoint', self.token_endpoint),
+                ('UserInfo endpoint', self.userinfo_endpoint),
+                ('JWKS URI', self.jwks_uri),
+                ('End session endpoint', self.end_session_endpoint)
+            ]:
+                if endpoint and not endpoint.startswith('https://'):
+                    errors.append(f"{name} must use HTTPS: {endpoint}")
 
         if not self.authorization_endpoint or not self.token_endpoint:
             errors.append("OIDC endpoints not discovered. Click 'Discover Configuration' button.")

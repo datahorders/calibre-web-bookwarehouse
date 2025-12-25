@@ -34,12 +34,25 @@ class TokenManager:
 
     @staticmethod
     def _get_encryption_key():
-        """Get encryption key for tokens"""
+        """Get encryption key for tokens using PBKDF2 key derivation"""
         from base64 import urlsafe_b64encode
-        import hashlib
+        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+        from cryptography.hazmat.primitives import hashes
 
-        secret = config.config_calibre_uuid or 'default-secret-key'
-        key = urlsafe_b64encode(hashlib.sha256(secret.encode()).digest())
+        secret = config.config_calibre_uuid
+        if not secret:
+            raise ValueError("config_calibre_uuid must be configured for OIDC encryption security")
+
+        # Use PBKDF2 with static salt for deterministic key derivation
+        # Salt is static because we need to derive the same key on each call
+        salt = b'calibre_web_oidc_tokens_v1'
+        kdf = PBKDF2HMAC(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=salt,
+            iterations=100000,
+        )
+        key = urlsafe_b64encode(kdf.derive(secret.encode()))
         return key
 
     @staticmethod

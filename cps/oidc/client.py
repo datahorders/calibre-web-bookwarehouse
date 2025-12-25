@@ -97,6 +97,10 @@ class OIDCClient:
         Returns:
             str: Authorization URL
         """
+        # Nonce is required for replay attack protection (OIDC Core 3.1.3.7)
+        if not nonce:
+            raise ValueError("Nonce is required for OIDC authorization request")
+
         params = {
             'client_id': self.config.client_id,
             'redirect_uri': self.config.redirect_uri,
@@ -104,11 +108,9 @@ class OIDCClient:
             'scope': ' '.join(self.config.scopes),
             'state': state,
             'code_challenge': code_challenge,
-            'code_challenge_method': 'S256'
+            'code_challenge_method': 'S256',
+            'nonce': nonce  # Required for ID token validation
         }
-
-        if nonce:
-            params['nonce'] = nonce
 
         # Build query string
         query_string = '&'.join([f"{k}={requests.utils.quote(str(v))}" for k, v in params.items()])
@@ -139,7 +141,8 @@ class OIDCClient:
                 self.config.token_endpoint,
                 data=data,
                 headers={'Content-Type': 'application/x-www-form-urlencoded'},
-                timeout=30
+                timeout=30,
+                verify=True  # Enforce SSL certificate verification
             )
 
             if response.status_code != 200:
@@ -170,7 +173,8 @@ class OIDCClient:
             response = requests.get(
                 self.config.userinfo_endpoint,
                 headers=headers,
-                timeout=30
+                timeout=30,
+                verify=True  # Enforce SSL certificate verification
             )
 
             if response.status_code != 200:
@@ -197,7 +201,7 @@ class OIDCClient:
                 if age < 3600:  # 1 hour
                     return self._jwks
 
-            response = requests.get(self.config.jwks_uri, timeout=10)
+            response = requests.get(self.config.jwks_uri, timeout=10, verify=True)
             if response.status_code == 200:
                 self._jwks = response.json()
                 self._jwks_fetched_at = datetime.now(timezone.utc)
@@ -231,16 +235,19 @@ class OIDCClient:
             # Create JsonWebKey from JWKS
             jwks = JsonWebKey.import_key_set(jwks_data)
 
+            # Nonce is required for replay attack protection (OIDC Core 3.1.3.7)
+            if not nonce:
+                log.error("Nonce is required for ID token validation")
+                return None
+
             # Decode and validate ID token
             claims_options = {
                 'iss': {'essential': True, 'value': self.config.issuer_url},
                 'aud': {'essential': True, 'value': self.config.client_id},
                 'exp': {'essential': True},
-                'iat': {'essential': True}
+                'iat': {'essential': True},
+                'nonce': {'essential': True, 'value': nonce}  # Required
             }
-
-            if nonce:
-                claims_options['nonce'] = {'essential': True, 'value': nonce}
 
             claims = jwt.decode(
                 id_token,
@@ -280,7 +287,8 @@ class OIDCClient:
                 self.config.token_endpoint,
                 data=data,
                 headers={'Content-Type': 'application/x-www-form-urlencoded'},
-                timeout=30
+                timeout=30,
+                verify=True  # Enforce SSL certificate verification
             )
 
             if response.status_code != 200:

@@ -27,6 +27,7 @@ from datetime import datetime, timezone, timedelta
 from flask_babel import gettext as _
 
 from . import logger, ub
+from .redirect import is_safe_url
 from .oidc.config import get_oidc_config, is_oidc_enabled
 from .oidc.client import OIDCClient
 from .oidc.user_provisioning import provision_user_from_oidc, unlink_oidc_account
@@ -81,7 +82,11 @@ def oidc_login():
         oidc_session.code_challenge = code_challenge
         oidc_session.created_at = datetime.now(timezone.utc)
         oidc_session.expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
-        oidc_session.redirect_after_login = request.args.get('next') or url_for('web.index')
+        # Validate redirect URL to prevent open redirect attacks (CWE-601)
+        next_url = request.args.get('next') or url_for('web.index')
+        if not is_safe_url(next_url):
+            next_url = url_for('web.index')
+        oidc_session.redirect_after_login = next_url
 
         ub.session.add(oidc_session)
         ub.session.commit()
@@ -248,8 +253,10 @@ def oidc_callback():
         else:
             flash(_("Successfully logged in via OIDC"), category="success")
 
-        # Redirect to original URL or home
+        # Redirect to original URL or home (validate again to prevent stored redirect attacks)
         redirect_url = oidc_session_record.redirect_after_login or url_for('web.index')
+        if not is_safe_url(redirect_url):
+            redirect_url = url_for('web.index')
 
         # Clean up session
         ub.session.delete(oidc_session_record)
