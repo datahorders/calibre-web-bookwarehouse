@@ -149,7 +149,11 @@ class OIDCConfig:
 
     def discover_endpoints(self):
         """
-        Discover OIDC endpoints from .well-known/openid-configuration
+        Discover OIDC endpoints from well-known configuration
+
+        Tries multiple discovery paths:
+        1. Standard: /.well-known/openid-configuration
+        2. WHMCS: /oauth/openid-configuration.php
 
         Returns:
             tuple: (success: bool, message: str)
@@ -157,32 +161,49 @@ class OIDCConfig:
         if not self.issuer_url:
             return False, "Issuer URL is required"
 
-        try:
-            discovery_url = f"{self.issuer_url.rstrip('/')}/.well-known/openid-configuration"
-            log.info(f"Discovering OIDC configuration from {discovery_url}")
+        base_url = self.issuer_url.rstrip('/')
 
-            response = requests.get(discovery_url, timeout=10, verify=True)
-            response.raise_for_status()
+        # Try multiple discovery paths (standard OIDC and WHMCS-specific)
+        discovery_paths = [
+            '/.well-known/openid-configuration',
+            '/oauth/openid-configuration.php',  # WHMCS uses this path
+        ]
 
-            config_data = response.json()
+        last_error = None
+        for path in discovery_paths:
+            discovery_url = f"{base_url}{path}"
+            log.info(f"Trying OIDC discovery at {discovery_url}")
 
-            # Update endpoints from discovery
-            self.authorization_endpoint = config_data.get('authorization_endpoint')
-            self.token_endpoint = config_data.get('token_endpoint')
-            self.userinfo_endpoint = config_data.get('userinfo_endpoint')
-            self.jwks_uri = config_data.get('jwks_uri')
-            self.end_session_endpoint = config_data.get('end_session_endpoint')
-            self.last_discovery_at = datetime.now(timezone.utc)
+            try:
+                response = requests.get(discovery_url, timeout=10, verify=True)
+                if response.status_code == 200:
+                    try:
+                        config_data = response.json()
 
-            log.info("OIDC endpoints discovered successfully")
-            return True, "OIDC configuration discovered successfully"
+                        # Update endpoints from discovery
+                        self.authorization_endpoint = config_data.get('authorization_endpoint')
+                        self.token_endpoint = config_data.get('token_endpoint')
+                        self.userinfo_endpoint = config_data.get('userinfo_endpoint')
+                        self.jwks_uri = config_data.get('jwks_uri')
+                        self.end_session_endpoint = config_data.get('end_session_endpoint')
+                        self.last_discovery_at = datetime.now(timezone.utc)
 
-        except requests.exceptions.RequestException as e:
-            log.error(f"Failed to discover OIDC configuration: {e}")
-            return False, f"Failed to discover OIDC configuration: {str(e)}"
-        except Exception as e:
-            log.error(f"Error during OIDC discovery: {e}")
-            return False, f"Error during OIDC discovery: {str(e)}"
+                        log.info(f"OIDC endpoints discovered successfully from {discovery_url}")
+                        return True, "OIDC configuration discovered successfully"
+                    except ValueError:
+                        log.debug(f"Response from {discovery_url} is not valid JSON")
+                        continue
+                else:
+                    log.debug(f"Discovery at {discovery_url} returned {response.status_code}")
+
+            except requests.exceptions.RequestException as e:
+                last_error = str(e)
+                log.debug(f"Discovery at {discovery_url} failed: {e}")
+                continue
+
+        error_msg = f"No OIDC configuration found at any discovery path. Last error: {last_error}" if last_error else "No OIDC configuration found at any discovery path"
+        log.error(error_msg)
+        return False, error_msg
 
     def save(self):
         """
