@@ -298,6 +298,9 @@ def oidc_logout():
         # Delete tokens
         TokenManager.delete_tokens(user_id)
 
+        # Clean up expired OIDC sessions
+        _cleanup_expired_sessions()
+
         # Logout user
         logout_user()
 
@@ -404,3 +407,25 @@ def _log_audit_event(user_id, event_type, success, provider_name, error_message=
 
     except Exception as e:
         log.error(f"Failed to log audit event: {e}")
+
+
+def _cleanup_expired_sessions():
+    """Clean up expired OIDC sessions from database"""
+    try:
+        now = datetime.now(timezone.utc)
+        # Delete sessions that are expired or used
+        expired_sessions = ub.session.query(OIDCSession).filter(
+            (OIDCSession.used == True) |
+            (OIDCSession.expires_at < now)
+        ).all()
+
+        count = len(expired_sessions)
+        for session in expired_sessions:
+            ub.session.delete(session)
+
+        if count > 0:
+            ub.session.commit()
+            log.info(f"Cleaned up {count} expired OIDC sessions")
+
+    except Exception as e:
+        log.error(f"Failed to cleanup expired sessions: {e}")
