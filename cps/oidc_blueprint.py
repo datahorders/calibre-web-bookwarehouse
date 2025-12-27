@@ -37,8 +37,8 @@ from .oidc.webhooks import process_webhook
 
 log = logger.create()
 
-# Create blueprint
-oidc = Blueprint('oidc', __name__)
+# Create blueprint with /oidc prefix
+oidc = Blueprint('oidc', __name__, url_prefix='/oidc')
 
 
 @oidc.route('/login')
