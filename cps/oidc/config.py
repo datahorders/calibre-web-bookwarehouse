@@ -112,10 +112,18 @@ class OIDCConfig:
         from base64 import urlsafe_b64encode
         from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
         from cryptography.hazmat.primitives import hashes
+        import uuid
 
         secret = config.config_calibre_uuid
         if not secret:
-            raise ValueError("config_calibre_uuid must be configured for OIDC encryption security")
+            # Auto-generate UUID for API-only installations (no Calibre library)
+            secret = str(uuid.uuid4())
+            config.config_calibre_uuid = secret
+            try:
+                ub.session.commit()
+                log.info("Generated new UUID for OIDC encryption")
+            except Exception as e:
+                log.warning(f"Could not persist generated UUID: {e}")
 
         # Use PBKDF2 with static salt for deterministic key derivation
         # Salt is static because we need to derive the same key on each call
