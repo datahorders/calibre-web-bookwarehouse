@@ -146,8 +146,11 @@ def oidc_callback():
             flash(_("Invalid or expired authentication session"), category="error")
             return redirect(url_for('web.login'))
 
-        # Check session expiration
-        if datetime.now(timezone.utc) > oidc_session_record.expires_at:
+        # Check session expiration (handle timezone-naive datetimes from DB)
+        expires_at = oidc_session_record.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) > expires_at:
             log.error("OIDC session expired")
             flash(_("Authentication session expired"), category="error")
             ub.session.delete(oidc_session_record)
