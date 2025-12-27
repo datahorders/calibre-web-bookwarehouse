@@ -164,8 +164,9 @@ class OIDCConfig:
         Discover OIDC endpoints from well-known configuration
 
         Tries multiple discovery paths:
-        1. Standard: /.well-known/openid-configuration
-        2. WHMCS: /oauth/openid-configuration.php
+        1. If user provided full discovery URL, try it directly
+        2. Standard: /.well-known/openid-configuration
+        3. WHMCS: /oauth/openid-configuration.php
 
         Returns:
             tuple: (success: bool, message: str)
@@ -175,15 +176,44 @@ class OIDCConfig:
 
         base_url = self.issuer_url.rstrip('/')
 
-        # Try multiple discovery paths (standard OIDC and WHMCS-specific)
-        discovery_paths = [
-            '/.well-known/openid-configuration',
-            '/oauth/openid-configuration.php',  # WHMCS uses this path
+        # Check if user entered a full discovery URL
+        discovery_indicators = [
+            'openid-configuration',
+            '.well-known',
+            '/oauth/',
         ]
+        is_full_discovery_url = any(indicator in base_url.lower() for indicator in discovery_indicators)
+
+        # Build list of URLs to try
+        discovery_urls = []
+
+        if is_full_discovery_url:
+            # User entered full URL - try it first
+            discovery_urls.append(base_url)
+            log.info(f"Detected full discovery URL: {base_url}")
+
+            # Also extract base URL for fallback attempts
+            from urllib.parse import urlparse
+            parsed = urlparse(base_url)
+            # Try to find the base by removing known discovery paths
+            path = parsed.path
+            for suffix in ['/.well-known/openid-configuration', '/oauth/openid-configuration.php',
+                          '/openid-configuration.php', '/openid-configuration']:
+                if path.endswith(suffix):
+                    path = path[:-len(suffix)]
+                    break
+            extracted_base = f"{parsed.scheme}://{parsed.netloc}{path}".rstrip('/')
+            if extracted_base != base_url:
+                log.info(f"Extracted base URL: {extracted_base}")
+                discovery_urls.append(f"{extracted_base}/.well-known/openid-configuration")
+                discovery_urls.append(f"{extracted_base}/oauth/openid-configuration.php")
+        else:
+            # Standard discovery paths
+            discovery_urls.append(f"{base_url}/.well-known/openid-configuration")
+            discovery_urls.append(f"{base_url}/oauth/openid-configuration.php")
 
         last_error = None
-        for path in discovery_paths:
-            discovery_url = f"{base_url}{path}"
+        for discovery_url in discovery_urls:
             log.info(f"Trying OIDC discovery at {discovery_url}")
 
             try:
