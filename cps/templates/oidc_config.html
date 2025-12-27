@@ -1,12 +1,4 @@
 {% extends "layout.html" %}
-{% block flash %}
-<div id="oidc_success" class="row-fluid text-center" style="display:none;">
-    <div class="alert alert-success">{{_('Configuration saved successfully')}}</div>
-</div>
-<div id="oidc_error" class="row-fluid text-center" style="display:none;">
-    <div class="alert alert-danger"><span id="oidc_error_message"></span></div>
-</div>
-{% endblock %}
 {% block body %}
 <div class="discover">
   <h2>{{title}}</h2>
@@ -284,7 +276,7 @@ $(document).ready(function() {
                     $('#userinfo_endpoint').val(data.userinfo_endpoint);
                     $('#jwks_uri').val(data.jwks_uri);
                     $('#end_session_endpoint').val(data.end_session_endpoint);
-                    $('#oidc_success').show().delay(3000).fadeOut();
+                    alert('{{_("OIDC endpoints discovered successfully!")}}');
                 } else {
                     alert('{{_("Discovery failed")}}: ' + data.error);
                 }
