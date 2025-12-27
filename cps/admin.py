@@ -2076,11 +2076,15 @@ def oidc_config():
     
     if request.method == "POST":
         try:
+            log.info("OIDC Config: Processing POST request")
+            log.info(f"OIDC Config: Form data - issuer_url={request.form.get('issuer_url', '')[:30]}, client_id={bool(request.form.get('client_id'))}, client_secret={bool(request.form.get('client_secret'))}")
+            log.info(f"OIDC Config: Endpoints - auth={bool(request.form.get('authorization_endpoint'))}, token={bool(request.form.get('token_endpoint'))}")
+
             # Update configuration from form
             oidc_conf.enabled = request.form.get('oidc_enabled') == 'on'
             oidc_conf.issuer_url = request.form.get('issuer_url', '').strip()
             oidc_conf.client_id = request.form.get('client_id', '').strip()
-            
+
             # Only update client_secret if provided
             new_secret = request.form.get('client_secret', '').strip()
             if new_secret:
@@ -2116,13 +2120,17 @@ def oidc_config():
                 oidc_conf.webhook_secret = new_webhook_secret
             
             # Validate and save
+            log.info("OIDC Config: Validating configuration")
             valid, errors = oidc_conf.validate()
+            log.info(f"OIDC Config: Validation result - valid={valid}, errors={errors}")
             if not valid:
                 for error in errors:
                     flash(error, category="error")
                 return redirect(url_for('admin.oidc_config'))
-            
+
+            log.info("OIDC Config: Saving configuration")
             success, message = oidc_conf.save()
+            log.info(f"OIDC Config: Save result - success={success}, message={message}")
             if success:
                 flash(_("OIDC configuration saved successfully"), category="success")
             else:
