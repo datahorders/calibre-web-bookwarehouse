@@ -2126,7 +2126,16 @@ def oidc_config():
             if not valid:
                 for error in errors:
                     flash(error, category="error")
-                return redirect(url_for('admin.oidc_config'))
+                # Re-render with current form data instead of redirecting
+                return render_title_template(
+                    "oidc_config.html",
+                    config=oidc_conf,
+                    default_role_mapping=get_default_role_mapping(),
+                    role_constants=constants,
+                    role_to_string=role_to_string,
+                    title=_("OIDC Configuration"),
+                    page="oidc-config"
+                )
 
             log.info("OIDC Config: Saving configuration")
             success, message = oidc_conf.save()
@@ -2135,17 +2144,35 @@ def oidc_config():
                 flash(_("OIDC configuration saved successfully"), category="success")
             else:
                 flash(_("Failed to save configuration: %(error)s", error=message), category="error")
-            
+                # Re-render with current form data on save failure
+                return render_title_template(
+                    "oidc_config.html",
+                    config=oidc_conf,
+                    default_role_mapping=get_default_role_mapping(),
+                    role_constants=constants,
+                    role_to_string=role_to_string,
+                    title=_("OIDC Configuration"),
+                    page="oidc-config"
+                )
+
             return redirect(url_for('admin.oidc_config'))
-            
+
         except Exception as e:
             log.error(f"Error saving OIDC configuration: {e}")
             flash(_("An error occurred while saving configuration"), category="error")
-            return redirect(url_for('admin.oidc_config'))
-    
+            return render_title_template(
+                "oidc_config.html",
+                config=oidc_conf,
+                default_role_mapping=get_default_role_mapping(),
+                role_constants=constants,
+                role_to_string=role_to_string,
+                title=_("OIDC Configuration"),
+                page="oidc-config"
+            )
+
     # GET request - show configuration form
     default_role_mapping = get_default_role_mapping()
-    
+
     return render_title_template(
         "oidc_config.html",
         config=oidc_conf,
