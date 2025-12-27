@@ -2210,7 +2210,8 @@ def oidc_discover():
                 'token_endpoint': temp_config.token_endpoint,
                 'userinfo_endpoint': temp_config.userinfo_endpoint,
                 'jwks_uri': temp_config.jwks_uri,
-                'end_session_endpoint': temp_config.end_session_endpoint
+                'end_session_endpoint': temp_config.end_session_endpoint,
+                'scopes': ' '.join(temp_config.scopes) if temp_config.scopes else 'openid profile email'
             })
         else:
             return jsonify({'success': False, 'error': message}), 400

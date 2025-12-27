@@ -196,6 +196,17 @@ class OIDCConfig:
                         self.end_session_endpoint = config_data.get('end_session_endpoint')
                         self.last_discovery_at = datetime.now(timezone.utc)
 
+                        # Update scopes based on what provider supports
+                        scopes_supported = config_data.get('scopes_supported', [])
+                        if scopes_supported:
+                            # Filter our desired scopes to only include supported ones
+                            desired_scopes = ['openid', 'profile', 'email', 'roles']
+                            self.scopes = [s for s in desired_scopes if s in scopes_supported]
+                            # Ensure 'openid' is always first and present
+                            if 'openid' not in self.scopes and 'openid' in scopes_supported:
+                                self.scopes.insert(0, 'openid')
+                            log.info(f"Scopes set to supported: {self.scopes}")
+
                         log.info(f"OIDC endpoints discovered successfully from {discovery_url}")
                         return True, "OIDC configuration discovered successfully"
                     except ValueError:
