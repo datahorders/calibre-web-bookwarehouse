@@ -94,8 +94,12 @@ class OIDCConfig:
             self.email_claim = 'email'
             self.name_claim = 'name'
             self.roles_claim = 'roles'
-            self.role_mapping = {}
-            self.default_role = 0
+            self.role_mapping = {
+                "admin": 479,  # All permissions (Admin + Download + Upload + Edit + Passwd + EditShelfs + DeleteBooks + Viewer)
+                "user": 338,   # Standard user (Download + Viewer + Passwd + EditShelfs)
+                "guest": 256   # View only (Viewer)
+            }
+            self.default_role = 338  # Standard user permissions
             self.products_claim = 'products'
             self.enable_product_mapping = False
             self.product_permission_mode = 'replace'
