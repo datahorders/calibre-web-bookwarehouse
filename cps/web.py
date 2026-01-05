@@ -105,6 +105,8 @@ def add_security_headers(resp):
     csp += "; img-src 'self'"
     if request.path.startswith("/author/") and config.config_use_goodreads:
         csp += " images.gr-assets.com i.gr-assets.com s.gr-assets.com"
+    # Allow ISBNdb cover images for book search results
+    csp += " images.isbndb.com"
     # API backend covers are proxied through Calibre-Web, so no external domain needed
     csp += " data:"
     if request.endpoint == "web.read_book":
