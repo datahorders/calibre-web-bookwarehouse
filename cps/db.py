@@ -848,7 +848,8 @@ class CalibreDB:
 
     # Fill indexpage with all requested data from database
     def fill_indexpage(self, page, pagesize, database, db_filter, order,
-                       join_archive_read=False, config_read_column=0, *join):
+                       join_archive_read=False, config_read_column=0, *join, **kwargs):
+        # kwargs accepted for API backend compatibility (sort_param, series_name, etc.)
         return self.fill_indexpage_with_archived_books(page, database, pagesize, db_filter, order, False,
                                                        join_archive_read, config_read_column, *join)
 
