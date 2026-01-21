@@ -85,18 +85,19 @@ def search_external():
                 if not title:
                     continue
 
-                # Filter out books where search term doesn't appear in title
-                # Check if all words from query appear in title (allows flexible word order)
+                # Filter out books where search term doesn't appear in title OR author
+                # Check if all words from query appear in title or author names
                 query_words = set(query.lower().strip().split())
                 title_lower = title.lower().strip()
+                authors_lower = ' '.join(a.lower() for a in authors) if authors else ''
 
-                # Check if all query words appear in the title
-                matching_words = sum(1 for word in query_words if word in title_lower)
+                # Check if query words appear in title OR authors
+                matching_words = sum(1 for word in query_words if word in title_lower or word in authors_lower)
                 match_ratio = matching_words / len(query_words) if query_words else 0
 
                 # Require at least 60% of words to match (allows some flexibility)
                 if match_ratio < 0.6:
-                    log.info(f"SKIPPING: '{title}' - only {matching_words}/{len(query_words)} words match '{query}'")
+                    log.info(f"SKIPPING: '{title}' by {authors} - only {matching_words}/{len(query_words)} words match '{query}'")
                     continue
 
                 exists = False
