@@ -111,13 +111,9 @@ class OIDCConfig:
             self.last_discovery_at = None
 
     @staticmethod
-    def _get_encryption_key():
-        """Get encryption key for secrets using PBKDF2 key derivation"""
-        from base64 import urlsafe_b64encode
-        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-        from cryptography.hazmat.primitives import hashes
+    def _get_uuid_secret():
+        """Get or generate the UUID secret for key derivation"""
         import uuid
-
         secret = config.config_calibre_uuid
         if not secret:
             # Auto-generate UUID for API-only installations (no Calibre library)
@@ -128,35 +124,64 @@ class OIDCConfig:
                 log.info("Generated new UUID for OIDC encryption")
             except Exception as e:
                 log.warning(f"Could not persist generated UUID: {e}")
+        return secret
 
-        # Use PBKDF2 with static salt for deterministic key derivation
-        # Salt is static because we need to derive the same key on each call
-        salt = b'calibre_web_oidc_secrets_v1'
+    @staticmethod
+    def _derive_key(secret, salt, iterations):
+        """Derive encryption key using PBKDF2"""
+        from base64 import urlsafe_b64encode
+        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+        from cryptography.hazmat.primitives import hashes
+
         kdf = PBKDF2HMAC(
             algorithm=hashes.SHA256(),
             length=32,
             salt=salt,
-            iterations=100000,
+            iterations=iterations,
         )
-        key = urlsafe_b64encode(kdf.derive(secret.encode()))
-        return key
+        return urlsafe_b64encode(kdf.derive(secret.encode()))
+
+    @staticmethod
+    def _get_encryption_key():
+        """Get encryption key for secrets using PBKDF2 key derivation"""
+        secret = OIDCConfig._get_uuid_secret()
+        # Use PBKDF2 with static salt for deterministic key derivation
+        # Note: Static salt is a security trade-off for key reproducibility
+        salt = b'calibre_web_oidc_secrets_v2'
+        return OIDCConfig._derive_key(secret, salt, 600000)  # OWASP 2023 recommendation
+
+    @staticmethod
+    def _get_legacy_encryption_key():
+        """Get legacy encryption key (v1) for backwards compatibility"""
+        secret = OIDCConfig._get_uuid_secret()
+        salt = b'calibre_web_oidc_secrets_v1'
+        return OIDCConfig._derive_key(secret, salt, 100000)
 
     def _encrypt_secret(self, secret):
-        """Encrypt a secret value"""
+        """Encrypt a secret value (always uses current key version)"""
         if not secret:
             return None
         f = Fernet(self._get_encryption_key())
         return f.encrypt(secret.encode()).decode()
 
     def _decrypt_secret(self, encrypted_secret):
-        """Decrypt a secret value"""
+        """Decrypt a secret value (tries current key, falls back to legacy)"""
         if not encrypted_secret:
             return None
+        # Try current key first
         try:
             f = Fernet(self._get_encryption_key())
             return f.decrypt(encrypted_secret.encode()).decode()
+        except Exception:
+            pass
+        # Fall back to legacy key for existing installations
+        try:
+            f = Fernet(self._get_legacy_encryption_key())
+            decrypted = f.decrypt(encrypted_secret.encode()).decode()
+            log.info("Decrypted secret using legacy key - will re-encrypt on next save")
+            return decrypted
         except Exception as e:
-            log.error(f"Failed to decrypt secret: {e}")
+            log.error(f"Failed to decrypt secret with both keys: {e}")
             return None
 
     def discover_endpoints(self):

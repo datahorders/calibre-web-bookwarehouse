@@ -98,7 +98,9 @@ def verify_token(token):
 @remotelogin.route('/ajax/verify_token', methods=['POST'])
 @remote_login_required
 def token_verified():
-    token = request.form['token']
+    token = request.form.get('token')
+    if not token:
+        return jsonify({'status': 'error', 'message': 'Missing token parameter'})
     auth_token = ub.session.query(ub.RemoteAuthToken).filter(ub.RemoteAuthToken.auth_token == token).first()
 
     data = {}

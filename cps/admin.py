@@ -390,6 +390,9 @@ def list_users():
         if sort not in ub.User.__table__.columns.keys():
             sort = "id"
     order = request.args.get("order", "").lower()
+    # Validate order to prevent SQL injection - only allow asc/desc
+    if order not in ("asc", "desc", ""):
+        order = ""
 
     if sort != "state" and order:
         order = text(sort + " " + order)

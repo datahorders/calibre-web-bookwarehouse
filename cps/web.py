@@ -169,7 +169,9 @@ def get_email_status_json():
 @web.route("/ajax/bookmark/<book_id>/<book_format>", methods=['POST'])
 @user_login_required
 def set_bookmark(book_id, book_format):
-    bookmark_key = request.form["bookmark"]
+    bookmark_key = request.form.get("bookmark")
+    if bookmark_key is None:
+        return "Missing bookmark parameter", 400
     ub.session.query(ub.Bookmark).filter(and_(ub.Bookmark.user_id == int(current_user.id),
                                               ub.Bookmark.book_id == book_id,
                                               ub.Bookmark.format == book_format)).delete()
