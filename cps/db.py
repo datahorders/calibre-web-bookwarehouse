@@ -913,32 +913,69 @@ class CalibreDB:
 
     # Orders all Authors in the list according to authors sort
     def order_authors(self, entries, list_return=False, combined=False):
+        # Batch collect all author sort names and IDs to avoid N+1 queries
+        all_sort_names = set()
+        all_author_ids = set()
+
         for entry in entries:
             if combined:
                 sort_authors = entry.Books.author_sort.split('&')
                 ids = [a.id for a in entry.Books.authors]
-
             else:
                 sort_authors = entry.author_sort.split('&')
                 ids = [a.id for a in entry.authors]
-            authors_ordered = list()
-            # error = False
+
+            for auth in sort_authors:
+                all_sort_names.add(strip_whitespaces(auth))
+            all_author_ids.update(ids)
+
+        # Single batch query for all authors by sort name or ID
+        if all_sort_names or all_author_ids:
+            authors_by_sort = {}
+            authors_by_id = {}
+            if all_sort_names:
+                results = self.session.query(Authors).filter(Authors.sort.in_(all_sort_names)).all()
+                for author in results:
+                    if author.sort not in authors_by_sort:
+                        authors_by_sort[author.sort] = []
+                    authors_by_sort[author.sort].append(author)
+                    authors_by_id[author.id] = author
+            if all_author_ids:
+                missing_ids = all_author_ids - set(authors_by_id.keys())
+                if missing_ids:
+                    results = self.session.query(Authors).filter(Authors.id.in_(missing_ids)).all()
+                    for author in results:
+                        authors_by_id[author.id] = author
+
+        # Now process entries using cached authors
+        for entry in entries:
+            if combined:
+                sort_authors = entry.Books.author_sort.split('&')
+                ids = [a.id for a in entry.Books.authors]
+            else:
+                sort_authors = entry.author_sort.split('&')
+                ids = [a.id for a in entry.authors]
+
+            authors_ordered = []
+            ids_remaining = set(ids)
+
             for auth in sort_authors:
                 auth = strip_whitespaces(auth)
-                results = self.session.query(Authors).filter(Authors.sort == auth).all()
-                # ToDo: How to handle not found author name
-                if not len(results):
+                results = authors_by_sort.get(auth, [])
+                if not results:
                     book_id = entry.id if isinstance(entry, Books) else entry[0].id
                     log.error("Author '{}' of book {} not found to display name in right order".format(auth, book_id))
-                    # error = True
                     break
                 for r in results:
-                    if r.id in ids:
+                    if r.id in ids_remaining:
                         authors_ordered.append(r)
-                        ids.remove(r.id)
-            for author_id in ids:
-                result = self.session.query(Authors).filter(Authors.id == author_id).first()
-                authors_ordered.append(result)
+                        ids_remaining.discard(r.id)
+
+            # Add any remaining authors not found by sort name
+            for author_id in ids_remaining:
+                author = authors_by_id.get(author_id)
+                if author:
+                    authors_ordered.append(author)
 
             if list_return:
                 if combined:

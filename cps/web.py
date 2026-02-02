@@ -67,6 +67,22 @@ feature_support = {
     'kobo': bool(services.kobo)
 }
 
+# Genre cache to avoid repeated API calls
+_genre_cache = {'data': None, 'timestamp': 0}
+_GENRE_CACHE_TTL = 300  # 5 minutes
+
+
+def _get_cached_genres():
+    """Get genres from cache or fetch from API"""
+    import time
+    now = time.time()
+    if _genre_cache['data'] is None or (now - _genre_cache['timestamp']) > _GENRE_CACHE_TTL:
+        result = calibre_db.backend.list_genres()
+        if result.get('success'):
+            _genre_cache['data'] = {str(g.get('id')): g.get('name') for g in result.get('genres', [])}
+            _genre_cache['timestamp'] = now
+    return _genre_cache['data'] or {}
+
 try:
     from .oauth_bb import oauth_check, register_user_with_oauth, logout_oauth_user, get_oauth_status
 
@@ -690,14 +706,9 @@ def render_category_books(page, book_id, order):
     if book_id == '-1':
         abort(404)  # API doesn't support "none" category filter
 
-    # Get the genre name by searching the genres list
-    genre_name = _("Unknown Category")
-    genres_result = calibre_db.backend.list_genres()
-    if genres_result.get('success'):
-        for genre in genres_result.get('genres', []):
-            if str(genre.get('id')) == str(book_id):
-                genre_name = genre.get('name', genre_name)
-                break
+    # Get the genre name from cache (avoids repeated API calls)
+    genres = _get_cached_genres()
+    genre_name = genres.get(str(book_id), _("Unknown Category"))
 
     # Fetch books from API filtered by genre
     page_size = config.config_books_per_page or 20
