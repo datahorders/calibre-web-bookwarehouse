@@ -44,6 +44,14 @@ opds = Blueprint('opds', __name__)
 log = logger.create()
 
 
+def safe_int(value, default=0):
+    """Safely convert a value to integer, returning default if conversion fails."""
+    try:
+        return int(value) if value is not None else default
+    except (ValueError, TypeError):
+        return default
+
+
 @opds.route("/opds/")
 @opds.route("/opds")
 @requires_basic_auth_if_no_ano
@@ -481,7 +489,7 @@ def render_xml_dataset(data_table, book_id):
 
 def render_element_index(database_column, linked_table, folder):
     shift = 0
-    off = int(request.args.get("offset") or 0)
+    off = safe_int(request.args.get("offset"), 0)
     entries = calibre_db.session.query(func.upper(func.substr(database_column, 1, 1)).label('id'), None, None)
     # query = calibre_db.generate_linked_query(config.config_read_column, db.Books)
     if linked_table is not None:

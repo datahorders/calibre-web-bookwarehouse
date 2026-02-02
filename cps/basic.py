@@ -42,12 +42,20 @@ basic = Blueprint('basic', __name__)
 log = logger.create()
 
 
+def safe_int(value, default=0):
+    """Safely convert a value to integer, returning default if conversion fails."""
+    try:
+        return int(value) if value is not None else default
+    except (ValueError, TypeError):
+        return default
+
+
 @basic.route("/basic", methods=["GET"])
 @login_required_if_no_ano
 def index():
     term = request.args.get("query", "")  # default to showing all books
     limit = 15
-    page = int(request.args.get("page") or 1)
+    page = safe_int(request.args.get("page"), 1)
     off = (page - 1) * limit
     order = get_sort_function("stored", "search")
     join = db.books_series_link, db.Books.id == db.books_series_link.c.book, db.Series

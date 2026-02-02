@@ -633,7 +633,21 @@ class CalibreDB:
         dbpath = os.path.join(config_calibre_dir, "metadata.db")
         if not os.path.exists(dbpath):
             return False, False
+
+        # Sanitize paths to prevent SQL injection in ATTACH command
+        # SQLite ATTACH doesn't support parameterized filenames
+        def sanitize_db_path(path):
+            # Resolve to absolute path and check for dangerous characters
+            resolved = os.path.realpath(path)
+            # Reject paths with SQL injection characters
+            if "'" in resolved or ";" in resolved or "--" in resolved:
+                raise ValueError(f"Invalid characters in database path: {resolved}")
+            return resolved
+
         try:
+            dbpath = sanitize_db_path(dbpath)
+            app_db_path = sanitize_db_path(app_db_path)
+
             check_engine = create_engine('sqlite://',
                                          echo=False,
                                          isolation_level="SERIALIZABLE",

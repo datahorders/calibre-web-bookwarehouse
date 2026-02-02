@@ -58,6 +58,15 @@ from .string_helper import strip_whitespaces
 
 log = logger.create()
 
+
+def safe_int(value, default=0):
+    """Safely convert a value to integer, returning default if conversion fails."""
+    try:
+        return int(value) if value is not None else default
+    except (ValueError, TypeError):
+        return default
+
+
 feature_support = {
     'ldap': bool(services.ldap),
     'goodreads': bool(services.goodreads_support),
@@ -370,8 +379,8 @@ def edit_user_table():
 @user_login_required
 @admin_required
 def list_users():
-    off = int(request.args.get("offset") or 0)
-    limit = int(request.args.get("limit") or 10)
+    off = safe_int(request.args.get("offset"), 0)
+    limit = safe_int(request.args.get("limit"), 10)
     search = request.args.get("search")
     sort = request.args.get("sort", "id")
     state = None
@@ -2318,7 +2327,7 @@ def oidc_audit():
     from .oidc.models import OIDCAuditLog
     
     try:
-        page = int(request.args.get('page', 1))
+        page = safe_int(request.args.get('page'), 1)
         per_page = 50
         
         audit_query = ub.session.query(OIDCAuditLog).order_by(

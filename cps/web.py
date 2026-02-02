@@ -125,6 +125,14 @@ web = Blueprint('web', __name__)
 log = logger.create()
 
 
+def safe_int(value, default=0):
+    """Safely convert a value to integer, returning default if conversion fails."""
+    try:
+        return int(value) if value is not None else default
+    except (ValueError, TypeError):
+        return default
+
+
 # ################################### Login logic and rights management ###############################################
 
 
@@ -931,8 +939,8 @@ def books_table():
 @web.route("/ajax/listbooks")
 @user_login_required
 def list_books():
-    off = int(request.args.get("offset") or 0)
-    limit = int(request.args.get("limit") or config.config_books_per_page)
+    off = safe_int(request.args.get("offset"), 0)
+    limit = safe_int(request.args.get("limit"), config.config_books_per_page)
     search_param = request.args.get("search")
     sort_param = request.args.get("sort", "id")
     order = request.args.get("order", "").lower()
@@ -1031,7 +1039,7 @@ def author_list():
     if current_user.check_visibility(constants.SIDEBAR_AUTHOR):
         # Get letter filter parameter
         letter = request.args.get('letter', '').strip().upper()
-        page = int(request.args.get('page', 1))
+        page = safe_int(request.args.get('page'), 1)
         per_page = 50  # Authors per page
         sort = request.args.get('sort', 'name')  # 'name' or 'count'
         order = request.args.get('order', 'asc')  # 'asc' or 'desc'
@@ -1115,7 +1123,7 @@ def publisher_list():
     if current_user.check_visibility(constants.SIDEBAR_PUBLISHER):
         # Get letter filter parameter
         letter = request.args.get('letter', '').strip().upper()
-        page = int(request.args.get('page', 1))
+        page = safe_int(request.args.get('page'), 1)
         per_page = 100  # Show more per page since we're filtering by letter
 
         # Generate alphabet for navigation
@@ -1178,7 +1186,7 @@ def series_list():
 
         # Get letter filter parameter
         letter = request.args.get('letter', '').strip().upper()
-        page = int(request.args.get('page', 1))
+        page = safe_int(request.args.get('page'), 1)
         per_page = 100  # Show more per page since we're filtering by letter
 
         # Generate alphabet for navigation
@@ -1207,6 +1215,7 @@ def series_list():
                 count = series_data.get('book_count', 0)
                 entries.append([series_obj, count])
 
+            if entries:
                 # Create pagination object
                 pagination = Pagination(page, per_page, total)
 
@@ -1272,7 +1281,7 @@ def language_overview():
         from .api_aggregation import aggregate_languages
 
         # Get parameters from request
-        page = int(request.args.get('page', 1))
+        page = safe_int(request.args.get('page'), 1)
         per_page = 50
         sort = request.args.get('sort', 'name')  # 'name' or 'count'
         order = request.args.get('order', 'asc')  # 'asc' or 'desc'
@@ -1313,7 +1322,7 @@ def category_list():
     if current_user.check_visibility(constants.SIDEBAR_CATEGORY):
         # Get letter filter parameter
         letter = request.args.get('letter', '').strip().upper()
-        page = int(request.args.get('page', 1))
+        page = safe_int(request.args.get('page'), 1)
         per_page = 100  # Show more per page since we're filtering by letter
 
         # Generate alphabet for navigation
@@ -1409,7 +1418,7 @@ def genre_books(genre_slug):
     import time
     start_time = time.time()
 
-    page = int(request.args.get('page', 1))
+    page = safe_int(request.args.get('page'), 1)
     page_size = config.config_books_per_page or 20
 
     # Fetch books in this genre from API
