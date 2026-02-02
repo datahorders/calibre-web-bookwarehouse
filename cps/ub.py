@@ -762,8 +762,8 @@ def migrate_oidc_user_columns(engine, _session):
                 try:
                     trans.rollback()
                     log.info("Rolled back OIDC user columns migration")
-                except:
-                    pass
+                except Exception as rollback_err:
+                    log.debug(f"Rollback failed: {rollback_err}")
             return False
         finally:
             if conn:
@@ -840,8 +840,8 @@ def migrate_oidc_product_columns(engine, _session):
                 try:
                     trans.rollback()
                     log.info("Rolled back oidc_user_mapping migration")
-                except:
-                    pass
+                except Exception as rollback_err:
+                    log.debug(f"Rollback failed: {rollback_err}")
         finally:
             if conn:
                 conn.close()
@@ -885,8 +885,8 @@ def migrate_oidc_product_columns(engine, _session):
                 try:
                     trans.rollback()
                     log.info("Rolled back oidc_config migration")
-                except:
-                    pass
+                except Exception as rollback_err:
+                    log.debug(f"Rollback failed: {rollback_err}")
         finally:
             if conn:
                 conn.close()
@@ -916,7 +916,7 @@ def verify_oidc_migration(_session):
             _session.query(exists().where(User.account_source)).scalar()
             status['user_columns'] = True
             status['details'].append("✓ User OIDC columns exist")
-        except:
+        except (OperationalError, InvalidRequestError):
             status['details'].append("✗ User OIDC columns missing")
 
         # Check OIDC tables exist
@@ -948,7 +948,7 @@ def verify_oidc_migration(_session):
                 _session.query(exists().where(oidc_models.OIDCConfig.products_claim)).scalar()
                 status['product_columns'] = True
                 status['details'].append("✓ Product-based access control columns exist")
-            except:
+            except (OperationalError, InvalidRequestError):
                 status['details'].append("✗ Product columns missing")
 
         except (ImportError, ModuleNotFoundError) as e:

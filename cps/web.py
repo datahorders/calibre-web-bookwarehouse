@@ -237,9 +237,9 @@ def get_comic_book(book_id, book_format, page):
                             rf = rarfile.RarFile(cbr_file)
                             names = sort(rf.namelist())
                             extract = lambda page: rf.read(names[page])
-                        except:
+                        except (rarfile.Error, OSError) as e:
                             # rarfile not valid
-                            log.error('Unrar binary not found, or unable to decompress file %s', cbr_file)
+                            log.error('Unrar binary not found, or unable to decompress file %s: %s', cbr_file, e)
                             return "", 204
                     else:
                         log.info('Unrar is not supported please install python rarfile extension')

@@ -202,8 +202,8 @@ def convert_mobi_for_reader(book_id):
             # Clean up MOBI file
             try:
                 os.remove(mobi_path)
-            except:
-                pass
+            except OSError:
+                pass  # File already removed or permission issue - not critical
             log.info(f"Successfully converted book {book_id} to EPUB for browser reading")
             return True, epub_path
         else:

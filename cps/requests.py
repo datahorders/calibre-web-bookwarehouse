@@ -345,7 +345,7 @@ def submit_request():
             try:
                 error_data = response.json()
                 book_request.error_message = error_data.get('error', f'API error: {response.status_code}')
-            except:
+            except (ValueError, KeyError):
                 book_request.error_message = f'API error: {response.status_code}'
 
             ub.session.add(book_request)
